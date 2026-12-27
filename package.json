@@ -18,6 +18,7 @@
   "homepage": "https://github.com/kyisaiah47/hold-the-phone#readme",
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
-    "esbuild": "^0.25.12"
+    "esbuild": "^0.25.12",
+    "twilio": "^6.4.1"
   }
 }

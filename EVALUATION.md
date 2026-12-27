@@ -72,3 +72,41 @@ Keyboard, car wheel and shoe outsole were hits on the development set. A false m
 ### Webcam check
 
 The browser test tests/sim.html supplies a silent canvas stream. It exercises a dark frame, disagreement, restart, confirmation of a closed shutter, new detailed frames, final confirmation and camera shutdown. Run node --test tests/*.test.js for the state and Twilio ConversationRelay event tests. The event adapter has no public endpoint. This does not verify a microphone, voice recognition, physical shutter, actual interruption latency, incoming call or a Twilio connection.
+
+## Guided repairs and turn-based trial
+
+[Open the staged guides](https://hold-the-phone-staging.kyisaiah47.workers.dev/guide). This iteration separates the optional photo check from the repair. The user can compare the physical part with the diagram directly. In either route they have to confirm it. No predicted circle is needed. A correction clears the step and requires a new comparison. Completion is the caller's report, not a verified physical repair.
+
+| Frozen close views | Correct suggestions or rejections | Wrong | Declined |
+|---|---:|---:|---:|
+| Present | 2 | 0 | 4 |
+| Similar but wrong | 2 | 0 | 4 |
+| Absent | 1 | 0 | 5 |
+| Blurred | 0 | 1 | 5 |
+| First run | 5 | 1 | 18 |
+| Same set after excluding blur borders | 5 | 0 | 19 |
+
+A possible match on a blurred glasses image (155952 step 3) was the wrong acceptance. The edge of a filtered image contributed artificial detail. Ignoring the outside band removed this error on replay. This is a development result and does not prove zero false acceptance on new views. Only two of six positives, both glasses, produced a suggestion. Shoe and buckle identification is too weak for unattended use. Three negatives were correctly rejected, an empty shoe, loose metal eyelet and drawstring. The six blurry inputs use a simulated 12-pixel blur. The others are guide images, some with hands, arrows, wide framing or similar backgrounds. They are not independent field photos. No new circles were trained or tuned.
+
+The manifest in tests/close.json was committed before testing. Groups per object are present, similar, absent and blurred. To replay locally, use the first standard illustration for each listed iFixit guide and one-based step in tests/local as GUIDE-STEP.jpg. Run tests/close.html on a loopback server after building. Source photos are not distributed. Credits and author links are on each [iFixit](https://www.ifixit.com/) guide, licensed [CC BY-NC-SA 3.0](https://about.ifixit.com/Info/Licensing).
+- [How to Replace High-Top Sneakers' Shoelaces Using the Ukrainian Method](https://www.ifixit.com/Guide/How+to+Replace+High-Top+Sneakers%27+Shoelaces+Using+the+Ukrainian+Method/131963) by Chelsea Carlos
+- [How to Fix Loose Temples on Plastic Framed Reading Glasses](https://www.ifixit.com/Guide/How+to+Fix+Loose+Temples+on+Plastic+Framed+Reading+Glasses/145435) by John
+- [How to Adjust Glasses that are Too Loose](https://www.ifixit.com/Guide/How+to+Adjust+Glasses+that+are+Too+Loose/155952) by Jaden Lazo
+- [Shoe Lace Grommet Replacement](https://www.ifixit.com/Guide/Shoe+Lace+Grommet+Replacement/158056) by Matthew Moore
+- [How to repair a "lost" drawstring](https://www.ifixit.com/Guide/How+to+repair+a+%22lost%22+drawstring/169531) by Ben Blischke
+- [How to Replace a Backpack Buckle (without sewing)](https://www.ifixit.com/Guide/How+to+Replace+a+Backpack+Buckle+(without+sewing)/172345) by Ben Blischke
+- [How to Replace a Backpack Buckle (with sewing)](https://www.ifixit.com/Guide/How+to+Replace+a+Backpack+Buckle+(with+sewing)/178283) by Ben Blischke
+- [Backpack Strap Buckle Replacement](https://www.ifixit.com/Guide/Backpack+Strap+Buckle+Replacement/99417) by Olajide Abatti
+
+The new drawings and guide text are original. Maker references are [Nike](https://www.nike.com/be/fr/types-de-lacage), [Warby Parker](https://www.warbyparker.com/learn/how-to-tighten-glasses) and [Sea to Summit](https://seatosummit.com/products/field-repair-buckle). The earlier, separate iFixit search index retains its own attribution and license. Keep it outside any rights grant that requires sublicensing.
+
+### Call readiness
+
+- ConversationRelay is the intended main path. Simulated setup, interrupt, correction and final prompt events passed for all three tasks. No live WebSocket or signed call handshake has been tested.
+- The [trial path](https://www.twilio.com/docs/usage/trials/try-out-voice) uses speech Gather with nested Say. It is turn-based. Requests carry job and step in a signed action URL. There is no server-side video upload. A caller reports the visual match verbally. The page and phone do not synchronize automatically.
+- Simulated trial calls completed all three jobs. Silence repeated the prompt. A slow answer returned a retry and prevented skipping. The deadline is 2.9 seconds. The test shortens it to 20 ms. Nine actions maximum, then hang up. The signed staging endpoint rejects requests when no secret is configured. Nothing was connected to a number.
+- Browser button checks on staging reached the finish for all three jobs via a correction. No physical camera, live recognition or audio playback test. Voice controls require an installed local English voice and recognition pack. The stills are browser renders with a test drawing and synthetic black camera where applicable.
+
+### Short verified-phone test, only after setup and approval
+
+Configure the trial account secret privately and route a free trial number to POST https://hold-the-phone-staging.kyisaiah47.workers.dev/trial?job=shoe. Verify the caller is allowed first. With a sneaker off your foot, open the Uneven laces guide and leave browser voice off. Call the trial number on speaker. Compare the laces, then at successive prompts say “match”, “that's different”, “restart”, “match”, “yes”. Follow each of the first two steps and say “next” after each. Say “yes” only if the bow is even and clear of the floor. Expect a spoken finish and hangup. Stop if the instructions differ.

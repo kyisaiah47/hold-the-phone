@@ -6,3 +6,4 @@ for(const ext of ['mjs','wasm']){
  copyFileSync('node_modules/onnxruntime-web/dist/'+file,'public/engine/'+file);
 }
 copyFileSync('node_modules/@huggingface/transformers/LICENSE','public/engine/transformers-license.txt');
+await build({entryPoints:['close.js'],bundle:true,format:'esm',minify:true,outfile:'public/engine/close.js',legalComments:'linked'});
