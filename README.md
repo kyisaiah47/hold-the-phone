@@ -4,7 +4,7 @@ A repair line for jobs that need both hands. Say what is wrong in your own words
 
 **[Try it in your browser](https://hold-the-phone-staging.kyisaiah47.workers.dev/)** with a microphone or by typing. No account or key needed.
 
-**What is real today.** Browser voice, typing, the shared session and all three repairs work on the staging site. The phone route is built and passes a simulated Twilio connection, but it is switched off and no real call has been made.
+**What is real today.** Browser voice, typing, the shared session and all three repairs work on the staging site. The phone route is built on Twilio ConversationRelay and passes a simulated Twilio connection, but it is switched off and no real call has been made. The number will be listed here once it is live.
 
 ## Try this
 
@@ -23,7 +23,15 @@ A repair line for jobs that need both hands. Say what is wrong in your own words
 | Crooked cabinet door | side screw, depth screw, height screw, mounting screws | 4 |
 | Sewing machine making loops underneath | top tension dial, take-up lever, bobbin | 3 |
 
-There is no mains electricity, gas or pressurised plumbing work. Each step names its source, mostly the makers' own instructions (Kohler, Fluidmaster, Korky, Blum, Singer, Husqvarna Viking). The shoelace guide is only a short test for Twilio's trial calls.
+There is no mains electricity, gas or pressurised plumbing work. Each step names its source, mostly the makers' own instructions (Kohler, Fluidmaster, Korky, Blum, Singer, Husqvarna Viking). 
+## How Twilio powers it
+
+1. You call the number. Twilio asks our server what to do, and we answer with `<Connect><ConversationRelay>`.
+2. ConversationRelay turns your speech into text, speaks our replies and tells us the moment you talk over it. It sends all of that through one live connection to `/relay`.
+3. Say or key in the five digits on the page and the call moves into that page's session. A correction by voice moves the 3D model. A tap on the model changes what the call says next.
+4. Every request must carry a valid Twilio signature. A call ends itself after 20 minutes, so a phone left off the hook cannot use up the credit.
+
+The `/trial` route takes turns with `<Gather>` and `<Say>`, because Twilio's free trial blocks ConversationRelay. It is a private test of the wording and is not part of the entry.
 
 ## What the AI does, and what it is not allowed to do
 
@@ -79,6 +87,10 @@ It works without keys in word matcher mode. For the full version add `OPENAI_API
 
 ## Licence and credits
 
-The code, guide wording and 3D models are under the [MIT licence](LICENSE). The items below keep their own licences.
+The code, guide wording and 3D models are original and under the [MIT licence](LICENSE), except for these.
 
-[three.js](https://threejs.org/) (MIT), Gabarito by Fontsource (OFL), qrcode-generator (MIT), Twilio's Node library (MIT). The optional photo helper uses [Google OWL-ViT](https://huggingface.co/google/owlvit-base-patch32) in [Xenova's ONNX conversion](https://huggingface.co/Xenova/owlvit-base-patch32), Transformers.js and ONNX Runtime Web. The older manual search uses titles from [iFixit](https://www.ifixit.com/) under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/), kept separate from the rest. The 3D models and guide wording are original. Built with help from Claude and Codex.
+**Not MIT:** [`public/ifixit/`](public/ifixit/LICENSE.txt), a list of 378 guide titles, links and authors from [iFixit](https://www.ifixit.com/), stays under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). Only the older "Find a manual" page reads it. The repair line and the phone route do not. We also tested with iFixit photos, credited in [EVALUATION.md](EVALUATION.md). Those photos are not in this repository.
+
+**Under their own licences:**
+
+[three.js](https://threejs.org/) (MIT), Gabarito by Fontsource (OFL), qrcode-generator (MIT), Twilio's Node library (MIT). The optional photo helper uses [Google OWL-ViT](https://huggingface.co/google/owlvit-base-patch32) in [Xenova's ONNX conversion](https://huggingface.co/Xenova/owlvit-base-patch32), Transformers.js and ONNX Runtime Web. Maker names appear only to credit their published instructions. None of them endorses this project. Built with help from Claude and Codex.

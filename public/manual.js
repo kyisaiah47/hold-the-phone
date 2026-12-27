@@ -5,7 +5,7 @@ const clear=()=>$('#result').replaceChildren();
 $('#lookup').oninput=clear;
 let rows;
 $('#lookup button').disabled=true;
-try{rows=await (await fetch('./sources.json')).json()}catch{}finally{$('#lookup button').disabled=false}
+try{rows=await (await fetch('./ifixit/guides.json')).json()}catch{}finally{$('#lookup button').disabled=false}
 $('#lookup').onsubmit=e=>{
  e.preventDefault();clear();
  const r=$('#result'),m=$('#model').value.trim(),p=$('#piece').value.trim();

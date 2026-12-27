@@ -15,6 +15,8 @@ const digits=t=>{const w={zero:0,oh:0,one:1,two:2,three:3,four:4,for:4,five:5,si
 // A real ConversationRelay call lands here. Caller says or keys the page's five numbers and moves into that room.
 async function relay(req,env,ctx){
  const [a,b]=Object.values(new WebSocketPair());b.accept();let inner,setup,keys='';
+ // A phone left off the hook would drain the shared phone credit, so a call ends itself.
+ const cap=setTimeout(()=>{b.send(JSON.stringify({type:'text',token:'This call has reached its time limit. Leave the repair as it is, and call back to carry on.',last:true}));setTimeout(()=>{if(b.readyState===1)b.send(JSON.stringify({type:'end'}))},7000)},(+env.CALL_MINUTES||20)*6e4);
  const join=async(code,quiet)=>{const r=await room(env,code).fetch(new Request('https://room/?role=phone',{headers:{Upgrade:'websocket'}}));if(!r.webSocket)return false;const old=inner;inner=r.webSocket;inner.accept();const mine=inner;
   inner.addEventListener('message',e=>{if(inner===mine)b.send(e.data)});inner.addEventListener('close',()=>{if(inner===mine)b.close()});inner.send(JSON.stringify({...setup,quiet}));old?.close();return true};
  const tryCode=async c=>{if(await room(env,c).exists()&&await join(c,true)){b.send(JSON.stringify({type:'text',token:"You're joined to the page. Tell me what's wrong.",last:true}));return true}b.send(JSON.stringify({type:'text',token:"I can't find that page. Check the five numbers, or just tell me what's wrong.",last:true}));return true};
@@ -23,7 +25,7 @@ async function relay(req,env,ctx){
   if(m.type==='dtmf'){keys=(keys+m.digit).replace(/\D/g,'').slice(-5);if(keys.length===5){const k=keys;keys='';await tryCode(k)}return}
   if(m.type==='prompt'&&m.last!==false){const c=digits(m.voicePrompt||'');if(c)return tryCode(c)}
   inner?.send(e.data)});
- b.addEventListener('close',()=>inner?.close());
+ b.addEventListener('close',()=>{clearTimeout(cap);inner?.close()});
  return new Response(null,{status:101,webSocket:a});
 }
 export default {

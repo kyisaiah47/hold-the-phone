@@ -17,6 +17,7 @@ Last run: December 27, 2026, on the [staging site](https://hold-the-phone-stagin
 | Every step of all 11 causes, right and wrong way, local | 11 of 11 clean, half at desktop size and half at phone size |
 | Every screen checked for overlaps | 17 desktop and 18 phone screens, none overlap |
 | README demo replayed line by line | 5 of 5 |
+| A forgotten call ends itself, simulated, local, `node tests/cap.mjs` | Passed. It says goodbye at the limit and hangs up 7 s later. Set to 6 s for the test and 20 minutes in use |
 | Simulated Twilio connection, local | 30 of 30 passed, including a check that we send only message types Twilio accepts. This is not a call |
 | Understanding our own 92 sentences | 89 of 92 on the last run |
 | Understanding 60 held-out sentences | 59 of 60, and 57 in a run before it. Not rerun after the last two rule changes |
@@ -113,7 +114,7 @@ Two separate tests. PACO does not identify exact retail models. The guide test t
 
 ### Retrieval and voice
 
-We selected twelve titles from six iFixit search families before testing. The 378-entry local index includes all twelve, so this measures disambiguation within a known catalog. Titles, links and author credits in public/sources.json are a selection of [iFixit data](https://about.ifixit.com/Info/Licensing) shared under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). No API key or upload is needed for this search.
+We selected twelve titles from six iFixit search families before testing. The 378-entry local index includes all twelve, so this measures disambiguation within a known catalog. Titles, links and author credits in public/ifixit/guides.json are a selection of [iFixit data](https://about.ifixit.com/Info/Licensing) shared under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). No API key or upload is needed for this search.
 
 We ran the same recorded question asking what to do first over simulated 8 kHz telephone audio, using one GPT-Live-1.2 session per answer. The session instructions gave the label, part and presence flag. The supplied and automatic conditions included the respective guide's first step retrieved separately for the test. Each used the same preflight stop for an empty label or absent part. There were 48 voice sessions plus 24 programmatic stops. No real phone calls. The public preview only links to the guide.
 
@@ -183,5 +184,7 @@ The new drawings and guide text are original. Maker references are [Nike](https:
 - Browser button checks on staging reached the finish for all three jobs via a correction. No physical camera, live recognition or audio playback test. Voice controls require an installed local English voice and recognition pack. The stills are browser renders with a test drawing and synthetic black camera where applicable.
 
 ### Short verified-phone test, only after setup and approval
+
+This tests the turn-based trial route only. It is not the entry and cannot prove live speech or interruptions.
 
 Configure the trial account secret privately and route a free trial number to POST https://hold-the-phone-staging.kyisaiah47.workers.dev/trial?job=shoe. Verify the caller is allowed first. With a sneaker off your foot, open the Uneven laces guide and leave browser voice off. Call the trial number on speaker. Compare the laces, then at successive prompts say “match”, “that's different”, “restart”, “match”, “yes”. Follow each of the first two steps and say “next” after each. Say “yes” only if the bow is even and clear of the floor. Expect a spoken finish and hangup. Stop if the instructions differ.

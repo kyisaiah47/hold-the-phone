@@ -5,7 +5,7 @@ import {lookup} from '../public/guides.js';
 import {cases} from './trial.mjs';
 import {readFileSync} from 'node:fs';
 test('all frozen lookup scenarios, including explicit absence and unreadable labels',()=>{
- const rows=JSON.parse(readFileSync('public/sources.json'));
+ const rows=JSON.parse(readFileSync('public/ifixit/guides.json'));
  for(const [model,part,present,id] of cases) assert.equal(lookup(rows,model,part,present)?.[0]??null,id);
  assert.equal(lookup(rows,'Logitech G90','mouse feet',true),null);
  assert.equal(lookup([...rows,...rows],'Logitech G903','mouse feet',true),null);

@@ -1,0 +1,18 @@
+iFixit guide list
+
+guides.json holds the titles, links, author names, device names and part names of
+378 repair guides from iFixit (https://www.ifixit.com/). It was selected and
+reshaped into a short list for Hold the Phone. No guide text or picture is copied.
+
+This folder is NOT covered by the MIT licence of the rest of this repository.
+It is shared under Creative Commons Attribution-NonCommercial-ShareAlike 3.0:
+https://creativecommons.org/licenses/by-nc-sa/3.0/
+Full terms: https://creativecommons.org/licenses/by-nc-sa/3.0/legalcode
+iFixit's own licence page: https://about.ifixit.com/Info/Licensing
+
+Credit: each guide's author is named beside its title in guides.json, with a link
+to the original. iFixit does not endorse this project.
+
+Only the "Find a manual" page (/manual.html) and its tests read this file. The
+repair line, its three repairs and the phone route do not use it. Deleting this
+folder leaves them working.
