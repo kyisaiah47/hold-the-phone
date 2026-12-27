@@ -17,7 +17,7 @@ await Promise.all([
  t('caller describes it',await says(c,"my kitchen cupboard door is crooked, it rubs the one next to it at the top",/door|hinge/i));t('page follows the call',await until(()=>p.s.repair==='cabinet'&&p.s.clues.taper==='yes'),JSON.stringify(p.s.clues));
  t('second screen shows the same',await until(()=>q.s.v===p.s.v&&q.s.repair==='cabinet'));
  await says(c,"no, the hinges are solid and it's the same height as the others",/fix it/);t('call names the cause',await until(()=>p.s.cause==='side'),p.s.phase+p.s.cause);
- let n=c.heard.length;p.send({type:'clue',id:'taper',value:'no'});t('correction on the page speaks on the call',await until(()=>/changed that on the page/.test(c.heard.slice(n).join(' '))));t('and reopens the case',await until(()=>p.s.cause!=='side'));
+ let n=c.heard.length;p.send({type:'clue',id:'taper',value:'no'});t('correction on the page speaks on the call',await until(()=>/look at that one again/.test(c.heard.slice(n).join(' '))));t('and reopens the case',await until(()=>p.s.cause!=='side'));
  await says(c,"sorry no, that's wrong, the gap is not even, it's wider at the top",/./);t('correction on the call changes the page',await until(()=>p.s.clues.taper==='yes'&&p.s.cause==='side'),JSON.stringify(p.s.clues));
  await says(c,'yes go ahead',/front|screw/i);c.send({type:'interrupt',utteranceUntilInterrupt:'Look at the hinge'});t('page shows the cut in',await until(()=>p.all.some(m=>m.cutin||m.type==='cutin')));
  t('wrong screw is stopped',await says(c,"I've got the back one",/Stop there/));n=c.heard.length;p.send({type:'yes'});t('a yes cannot skip it',await until(()=>/Not yet/.test(c.heard.slice(n).join(' '))));

@@ -1,7 +1,7 @@
 {
   "name": "hold-the-phone",
   "version": "1.0.0",
-  "description": "[Camera preview](https://hold-the-phone-staging.kyisaiah47.workers.dev/)",
+  "description": "A repair line that asks one good question, then talks you through the fix while a 3D model follows along.",
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test tests/*.test.js"

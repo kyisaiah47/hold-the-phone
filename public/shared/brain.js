@@ -29,16 +29,17 @@ export class Brain{
   return this.#next([this.r.open]);
  }
  // choose the next question, or name the cause once only one is left and its key clue is known
- #next(lead=[],prefer){
-  const s=this.s,L=this.left();s.slip=null;
+ #next(lead=[],prefer,force){
+  const s=this.s,L=this.left();s.slip=null;s.which=false;s.unsure=0;
   if(!L.length){s.phase='stuck';s.ask=null;s.cause=null;return this.#say(...lead,"Those answers don't fit anything I have a checked guide for. Tap a clue to change it, or tell me what looks different.")}
   const only=L.length===1?this.r.causes[L[0]]:null;
-  if(only&&(!only.key||s.clues[only.key])){
+  if(only&&!force&&(!only.key||s.clues[only.key])){
    s.cause=L[0];s.phase='cause';s.step=0;s.ask=null;s.flip=s.also=false;s.flips=s.same=s.turns=0;s.hits=[];s.ready=false;this.#note('us','cause',{id:L[0]});
    return this.#say(...lead,only.because,'Shall we fix it?');
   }
   const useful=this.useful();if(only&&!useful.includes(only.key))useful.unshift(only.key);
   s.ask=useful.includes(prefer)?prefer:useful[0];s.phase='ask';s.cause=null;
+  if(force&&this.r.clues[force])s.ask=force;
   if(!s.ask){s.phase='stuck';return this.#say(...lead,"I can't tell these apart safely, so I'll stop here.")}
   return this.#say(...lead,this.r.clues[s.ask].ask);
  }
@@ -47,7 +48,7 @@ export class Brain{
   const s=this.s,before=this.left().length;let changed=false,news=false;
   for(const {id,value,quote} of list){
    if(!this.r.clues[id]||!['yes','no'].includes(value)||s.clues[id]===value)continue;
-   if(s.clues[id])changed=true;news=true;s.clues[id]=value;s.said[id]={quote:quote||null,who};this.#note(who,'clue',{id,value,quote});
+   if(s.clues[id]||s.redo?.id===id&&s.redo.value!==value)changed=true;if(s.redo?.id===id)s.redo=null;news=true;s.clues[id]=value;s.said[id]={quote:quote||null,who};this.#note(who,'clue',{id,value,quote});
   }
   if(!news)return null;
   const had=s.cause;
@@ -59,11 +60,11 @@ export class Brain{
   return this.#next(lead,prefer);
  }
  // Whether the wall valve is shut carries over when the caller changes an answer halfway through.
- speak(lead=[]){const s=this.s,p=this.step;s.phase='step';s.slip=null;s.ready=false;
+ speak(lead=[]){const s=this.s,p=this.step;s.phase='step';s.slip=null;s.ready=false;s.which=false;
   if(p.sets==='off'&&s.shut){s.hits.push(this.stepId);s.step++;return this.speak([...lead,'The water is still off, so we can carry on.'])}
   return this.#say(...lead,p.water==='on'&&s.shut?'First, turn the water back on at the wall.':null,this.line,p.ask)}
  get line(){const p=this.step;return this.s.flip&&p.flip||p.say}
- get part(){return this.s.slip&&this.step.kind!=='find'?'Which part are you on now?':this.step.ask}
+ get part(){return this.s.which?this.step.whichAsk:this.s.slip&&this.step.kind!=='find'?'Which part are you on now?':this.step.ask}
  // A screw whose direction differs from hinge to hinge: try, look, then keep going, undo, or check it is the right one.
  tune(how,who,lead=[]){
   const s=this.s;this.#note(who,'tune',{id:this.stepId,how});s.turns=(s.turns||0)+1;
@@ -79,9 +80,9 @@ export class Brain{
   const s=this.s,p=this.step,c=this.r.causes[s.cause];
   if(p.tune){this.#note(who,'tune',{id:this.stepId,how:'better'});s.turns=(s.turns||0)+1;s.same=0;if(s.turns>7)return this.#giveUp("I'll stop here rather than keep turning.");
    return this.#say("That's the right way, so keep going. One more quarter turn, then look again.",p.ask)}
-  if(p.kind!=='check'||!c.key)return this.no(who);
+  if(p.kind!=='check'||!c.key)return this.no(who);if(!list.length&&p.which)return this.no(who);
   list=list.filter(x=>this.r.clues[x.id]);const same=list.some(x=>c.expect[x.id]===x.value&&x.id===c.key);
-  if(same||(c.again&&!list.length))return this.no(who);
+  if(same)s.which=!!p.which;if(same||(c.again&&!list.length))return this.no(who);
   this.#note(who,'but',{id:this.stepId});if(p.water==='on')s.shut=false;
   s.fixed=[...(s.fixed||[]),s.cause];s.tried.push(s.cause);
   for(const [k,v] of Object.entries(c.after||{[c.key]:flip(c.expect[c.key])})){s.clues[k]=v;s.said[k]={quote:null,who:'us'}}
@@ -91,7 +92,7 @@ export class Brain{
  }
  #giveUp(line){const s=this.s;s.tried.push(s.cause);this.#note('us','unfixed',{id:s.cause});s.cause=null;s.phase='stuck';s.ask=null;return this.#say(line,'That needs a guide for your exact model.')}
  worse(who,lead=[]){const s=this.s,p=this.step;if(s.phase!=='step')return this.#say(this.lastAsk());if(s.slip)return this.yes(who);if(p.tune)return this.tune('worse',who,lead);
-  if(p.worse){this.#note(who,'notyet',{id:this.stepId});return this.#say(p.worse,p.ask)}return this.no(who,lead)}
+  if(p.worse){if(s.log.filter(l=>l.kind==='higher').length)return this.#giveUp('Stop turning it now.');this.#note(who,'higher',{});this.#note(who,'notyet',{id:this.stepId});return this.#say(p.worse,p.ask)}return this.no(who,lead)}
  same(who,lead=[]){const s=this.s;if(s.phase!=='step')return this.#say(this.lastAsk());if(s.slip)return this.yes(who);return this.step.tune?this.tune('same',who,lead):this.no(who,lead)}
  // the caller names, or taps, the part under their finger
  touch(part,who,lead=[]){
@@ -116,11 +117,12 @@ export class Brain{
  }
  yes(who,lead=[]){
   const s=this.s;
+  if(s.phase==='hold')return this.#say(this.step.hold);
   if(s.phase==='open')return this.#next(lead);
   if(s.phase==='ask')return this.clues([{id:s.ask,value:'yes'}],who,null,lead);
   if(s.phase==='cause'){this.#note(who,'go',{});return this.speak(lead)}
   // A yes only counts for a part we asked about. After a wrong part, they have to name the right one.
-  if(s.phase==='step'){if(s.slip)return this.#say('Not yet.','Which part are you on now?');
+  if(s.phase==='step'){if(s.which){s.which=false;return this.#say(this.step.say,this.step.ask)}if(s.slip)return this.#say('Not yet.','Which part are you on now?');
    if(this.step.kind==='find')return this.#say('Tell me what it looks like, or tap it on the page, so I know it is the right one.',this.step.ask);
    return this.advance(who,lead)}
   if(s.phase==='paused')return this.resume();
@@ -135,27 +137,36 @@ export class Brain{
   if(s.phase==='step'){this.#note(who,'notyet',{id:this.stepId});if(p.water==='on')s.shut=false;
    if(s.slip)return this.#say('No problem.','Which part are you on now?');
    if(p.tune)return this.#say('Is it the same as before, or worse?');
-   if(p.kind!=='check')return this.#say(...lead,p.kind==='find'?"No problem, don't turn anything.":(p.wrong||''),p.say,p.ask);
    if(p.hold){s.phase='hold';return this.#say(p.hold)}
+   if(p.which&&!s.which){s.which=true;return this.#say(p.whichAsk)}
+   if(p.kind!=='check')return this.#say(...lead,p.kind==='find'?"No problem, don't turn anything.":(p.wrong||''),p.say,p.ask);
    if(p.again&&!s.log.some(l=>l.kind==='again'&&l.id===this.stepId)){const steps=this.r.causes[s.cause].steps;this.#note('us','again',{id:this.stepId});s.step=steps.indexOf(p.again);s.hits=s.hits.filter(h=>steps.indexOf(h)<s.step);return this.speak([p.wrong])}
    const tune=this.r.causes[s.cause].again;if(tune&&(s.turns||0)<5){const L=this.r.causes[s.cause].steps;s.turns=(s.turns||0)+1;s.same=0;s.step=L.indexOf(tune);s.hits=s.hits.slice(0,s.step);return this.speak(["Nearly. Let's give it one more small turn."])}
+   if(p.more){const c=this.r.causes[s.cause],k=c.after||{[c.key]:flip(c.expect[c.key])},id=s.cause;s.tried.push(id);const rest=this.left({...s.clues,...k}).length;s.tried.pop();if(rest)return this.but(who)}
    s.tried.push(s.cause);this.#note('us','unfixed',{id:s.cause});s.cause=null;s.phase='stuck';s.ask=null;
-   return this.#say(p.wrong,"I'll stop here rather than guess. That needs a guide for your exact model.");
+   return this.#say(p.last||p.wrong,"I'll stop here rather than guess. That needs a guide for your exact model.");
   }
-  if(s.phase==='done'){s.phase='step';return this.no(who,lead)}
+  if(s.phase==='hold')return this.#say(p?.hold);
+  if(s.phase==='done'){s.phase='step';s.hits=s.hits.filter(h=>h!==this.stepId);s.fixed=(s.fixed||[]).filter(x=>x!==s.cause);return this.no(who,lead)}
   return this.#say(MENU);
  }
- back(){const s=this.s;if(s.phase==='done'||(s.phase==='step'&&s.step>0)){if(s.phase==='step')s.step--;s.hits=s.hits.filter(h=>h!==this.stepId);return this.speak(['Going back one.'])}
+ back(){const s=this.s;if(s.phase==='hold')return this.speak(['Going back one.']);if(s.phase==='done'||(s.phase==='step'&&s.step>0)){if(s.phase==='step')s.step--;s.hits=s.hits.filter(h=>h!==this.stepId);return this.speak(['Going back one.'])}
   if(s.phase==='step'){s.phase='cause';return this.#say(this.r.causes[s.cause].because,'Shall we fix it?')}
   if(['ask','cause','stuck'].includes(s.phase)){const k=Object.keys(s.clues).pop();if(k){delete s.clues[k];delete s.said[k];s.cause=null;return this.#next(['Going back one.'],k)}}
   this.reset();return this.#say(MENU)}
  pause(){const s=this.s;if(s.phase!=='paused'){s.was=s.phase;s.phase='paused'}return this.#say("Okay, hands off. Say go on when you're ready.")}
  resume(){const s=this.s;if(s.phase==='paused'){s.phase=s.was;return this.repeat()}return this.repeat()}
- repeat(){const s=this.s;if(s.phase==='step')return s.slip?this.#say(this.step.not?.[s.slip]||null,this.part):this.#say(this.step.water==='on'&&s.shut?'First, turn the water back on at the wall.':null,this.line,this.step.ask);if(s.phase==='ask')return this.#say(this.r.clues[s.ask].ask);
+ repeat(){const s=this.s;if(s.phase==='hold')return this.speak();if(s.phase==='step')return s.slip?this.#say(this.step.not?.[s.slip]||null,this.part):this.#say(this.step.water==='on'&&s.shut?'First, turn the water back on at the wall.':null,this.line,this.step.ask);if(s.phase==='ask')return this.#say(this.r.clues[s.ask].ask);
   if(s.phase==='open')return this.#say(this.r.open,this.r.openAsk);if(s.phase==='cause')return this.#say(this.r.causes[s.cause].because,'Shall we fix it?');return this.#say(s.repair?"Tell me what you see.":MENU)}
  why(lead=[]){const s=this.s;if(s.phase==='step')return this.#say(...(lead.length?lead:[this.step.why]),this.part);
-  if(s.phase==='ask'){const n=this.left().length;return this.#say(...(lead.length?lead:[n>1?`That answer splits the ${n} causes still left.`:'That answer makes sure of the one cause still left.']),this.r.clues[s.ask].ask)}
+  if(s.phase==='ask'){return this.#say(...(lead.length?lead:[this.r.clues[s.ask].why]),this.r.clues[s.ask].ask)}
   if(s.phase==='cause')return this.#say(this.r.causes[s.cause].because,'Shall we fix it?');return this.repeat()}
+ // They cannot tell. Say what to look for once, then try a different question.
+ unsure(){const s=this.s;if(s.phase!=='ask')return this.why();const k=s.ask;s.unsure=(s.unsure||0)+1;if(s.unsure<2)return this.#say(this.r.clues[k].tell,this.r.clues[k].ask);
+  const other=this.useful().find(x=>x!==k);s.unsure=0;if(other){s.ask=other;return this.#say("That's fine, we'll come at it another way.",this.r.clues[other].ask)}
+  return this.#say("That's fine. Don't touch anything until you can see it clearly.",this.r.clues[k].ask)}
+ // Changing an answer opens the question again. It never assumes the opposite.
+ reopen(id,who){const s=this.s;if(!s.clues[id]||s.phase==='stop')return null;s.redo={id,value:s.clues[id]};delete s.clues[id];delete s.said[id];s.tried=[];s.cause=null;this.#note(who,'redo',{id});return this.#next(["Let's look at that one again."],null,id)}
  stop(text){this.s.phase='stop';this.s.cause=null;this.s.ask=null;return this.#say(text)}
  // One finished sentence from the caller, already read by the AI (or by the plain word matcher).
  hear(text,m,who='caller'){
@@ -188,8 +199,13 @@ export class Brain{
    if(open){for(const c of m.clues){s.clues[c.id]=c.value;s.said[c.id]={quote:c.quote,who}}if(m.intent!=='yes')return this.#say(...lead,this.r.openAsk);return this.#next(lead,m.next)}
    if(x)return x;
   }
+  // "The foot. It's up and the thread is out" after a wrong part names the right one and finishes the step.
+  if(this.step?.hold&&s.phase==='step'&&m.touching&&m.touching!==this.step.part&&['answer','no','different'].includes(m.intent))return this.no(who);
+  if(s.slip&&m.touching===this.step?.part&&this.step.kind==='do'&&!this.step.look&&!this.step.tune&&(m.intent==='done'||m.intent==='yes'&&text.split(/\s+/).length>5)){s.slip=null;return this.advance(who,lead)}
   if(m.touching&&s.phase==='step'&&!(m.touching===this.step.part&&this.step.kind!=='find'&&!s.slip&&['yes','done','no','worse','same'].includes(m.intent))){const x=this.touch(m.touching,who,lead);if(x)return x}
   if(m.intent==='why')return this.why(lead);
+  if(s.phase==='ask'&&['unclear','answer','describe','different'].includes(m.intent)&&/\b(not sure|unsure|don't know|can't tell|cannot tell|can't see|maybe|i guess|no idea|hard to say)\b/i.test(text))return this.unsure();
+  if(m.intent==='different'&&s.phase==='step'&&this.step.hold)return this.no(who);
   if(m.intent==='different')return s.phase==='step'?this.#say(...(lead.length?lead:["Then don't turn anything."]),'Tell me what you see, or tap the part you are on.'):this.#say(...lead,this.lastAsk());
   // "Done" says the hands have finished. A check needs to hear what they see.
   if(m.intent==='done'&&(s.phase==='ask'||s.phase==='step'&&!s.slip&&(this.step.kind==='check'||this.step.look||this.step.tune)))return this.#say('Good. Now tell me what you see.',this.lastAsk());

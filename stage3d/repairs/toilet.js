@@ -10,7 +10,7 @@ const views={
   supply:[-124,-83,-9,192,175,22,13]
 }
 const steps={
- 'high-find':'whole','high-turn':'top','high-check':'whole',
+ 'high-find':'whole','high-match':'whole','high-turn':'top','high-check':'whole',
  'hose-find':'tube','hose-clip':'tube','hose-check':'tube','water-off':'supply',
  'chain-find':'tube','chain-slack':'chain','chain-check':'chain',drain:'whole',
  'seat-size':'seat','seat-clean':'seat','flap-hook':'seat','flap-check':'whole'
@@ -366,6 +366,7 @@ export function build(ctx){
       if(bad){s.closed=a;s.feed=1-a}
       else s.lift=19*peak
       break
+    case 'high-match':s.level=208;s.feed=1;break
     case 'high-turn':{
       const u=a*7
       s.turn=(bad?-1:1)*(Math.floor(u)+tween(u%1,.12,.85))/7

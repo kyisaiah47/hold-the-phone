@@ -25,7 +25,7 @@ await shot('cause');await tap('[data-act=yes]');await shot('find');
 await say("I'm on the back one");await shot('stopped');
 await say("okay the front screw, nearest the door");await shot('turn');
 await p.click('[data-way=wrong]');await shot('mistake');
-await tap('[data-act=why]');await tap('[data-act=yes]');await shot('check');await tap('[data-act=yes]');await p.waitForTimeout(2800);await shot('done');
+await tap('[data-back]');await tap('[data-act=why]');await tap('[data-act=yes]');await shot('check');await tap('[data-act=no]');await shot('whats-left');await tap('[data-act=still]');await tap('[data-act=yes]');await tap('[data-act=yes]');await p.waitForTimeout(2800);await shot('done');
 await p.click('#join');await p.waitForTimeout(400);await shot('share');
 if(size==='phone'){await p.goto(url+'/call#12345');await shot('call')}
 await p.goto(url+'/manual.html');await shot('manual');await p.goto(url+'/photo.html');await shot('photo');

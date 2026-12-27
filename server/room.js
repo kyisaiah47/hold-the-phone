@@ -79,7 +79,7 @@ export class Room extends DurableObject{
    if(kind==='failed'||kind==='error'){console.log('ears',text);if(kind==='failed')try{ws.send(JSON.stringify({type:'info',ai:true,ears:false}))}catch{}}})}
  page(m){
   const b=this.brain,go={yes:()=>b.yes('page'),no:()=>b.no('page'),worse:()=>b.worse('page'),same:()=>b.same('page'),back:()=>b.back(),pause:()=>b.pause(),resume:()=>b.resume(),repeat:()=>b.repeat(),why:()=>b.why(),
-   pick:()=>b.start(m.id,'page'),clue:()=>b.clues([{id:m.id,value:m.value}],'page'),touch:()=>b.touch(m.part,'page'),fresh:()=>{b.reset();b.hello()}}[m.type];
+   pick:()=>b.start(m.id,'page'),clue:()=>b.reopen(m.id,'page'),unsure:()=>b.unsure(),but:()=>b.but('page'),still:()=>b.no('page'),left:()=>b.r?.clues[m.id]&&b.step?.which&&b.but('page',[{id:m.id,value:'yes'}]),touch:()=>b.touch(m.part,'page'),fresh:()=>{b.reset();b.hello()}}[m.type];
   if(m.type==='prompt')return this.heard(String(m.voicePrompt||'').trim());
   if(go)return this.act(async()=>{if(go())this.say()});
  }

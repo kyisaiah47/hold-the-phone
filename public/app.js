@@ -77,14 +77,14 @@ function connect(){
  ws.onclose=async()=>{if(me!==ws)return;if(++retry>6||!(await hasRoom(code).catch(()=>true))){$('#talking').innerHTML='<h2>This session has ended.</h2><a class="big" href="/">Start again</a>';return}setTimeout(connect,400*retry)};
 }
 async function open(c,{pick,mic}={}){
- code=c;history.replaceState(null,'','#'+c);last={};B.className='live';$('#live').prepend($('#view'));B.dataset.phase='listen';$('#home').hidden=true;$('#live').hidden=false;$('#join').hidden=false;mark([]);scrollTo(0,0);
- $('#join').innerHTML=`<span>Join by phone</span> <b>${c}</b>`;connect();
+ code=c;history.replaceState(null,'','#'+c);last={};B.className='live';B.classList.toggle('typing',!mic);$('#live').prepend($('#view'));B.dataset.phase='listen';$('#home').hidden=true;$('#live').hidden=false;$('#join').hidden=false;mark([]);scrollTo(0,0);
+ $('#join').innerHTML=`<span>Use your phone</span> <b>${c}</b>`;connect();
  if(pick)ws.addEventListener('open',()=>send({type:'pick',id:pick}),{once:true});
  if(mic)await talk(!!pick);
 }
 async function begin(o){try{await open(await newRoom(),o)}catch(e){$('#hero p').textContent=e.message==='offline'?'Can’t reach the helper right now. Try again in a minute.':e.message}}
 async function talk(quiet){
- if(line)return;const l=line=new Line(code,(k,v)=>{
+ if(line)return;B.classList.remove('typing');const l=line=new Line(code,(k,v)=>{
   if(k==='mode'){$('#bar').dataset.mode=v;ear()}
   if(k==='level')$('#mic').style.setProperty('--v',Math.min(1,v*9).toFixed(2));
   if(k==='cutin'){B.classList.add('cut');setTimeout(()=>B.classList.remove('cut'),700)}
@@ -104,7 +104,6 @@ $('#mic').onclick=()=>{note='';if(line){line.mute(!line.muted);ear()}else talk(t
 $('#bar').onsubmit=e=>{e.preventDefault();const t=$('#words').value.trim();if(!t)return;$('#words').value='';hearing=t;heard(true);line?line.say(t):send({type:'prompt',voicePrompt:t,last:true})};
 $('#talk').onclick=()=>begin({mic:true});$('#type').onclick=()=>begin().then(()=>$('#words').focus());
 $('#jobs').onclick=e=>{const j=e.target.closest('[data-job]');if(j)begin({pick:j.dataset.job,mic:true})};
-$('#havecode').onclick=()=>{$('#code').classList.add('open');$('#havecode').hidden=true;$('#digits').focus()};
 $('#code').onsubmit=async e=>{e.preventDefault();const c=$('#digits').value.replace(/\D/g,'');if(c.length===5&&await hasRoom(c).catch(()=>false))open(c);else{$('#code label').textContent='No call has that code. Check the five numbers';$('#code').classList.add('no')}};
 // ---------- drawing the session ----------
 const marked=(t,q)=>{let h=esc(t);for(const x of q)if(x&&x.length<t.length){const i=h.toLowerCase().indexOf(esc(x).toLowerCase());if(i>=0)h=h.slice(0,i)+'<mark>'+h.slice(i,i+esc(x).length)+'</mark>'+h.slice(i+esc(x).length)}return h};
@@ -113,42 +112,46 @@ function speaking(t){document.querySelectorAll('#say [data-t]').forEach(e=>e.cla
 const btn=(act,text,cls='')=>`<button data-act="${act}" class="${cls}">${text}</button>`;
 function lastWords(){const L=V.log;let i=L.length-1;while(i>=0&&L[i].kind!=='said')i--;if(i<0)return '';const q=L.slice(i).filter(x=>x.kind==='clue').map(x=>x.quote);return {text:L[i].text,html:marked(L[i].text,q)}}
 function paint(){
- const s=V,r=repairs[s.repair],step=r&&s.stepId?r.steps[s.stepId]:null,ph=s.phase;B.dataset.phase=ph;B.classList.toggle('slip',!!s.slip);
+ const s=V,r=repairs[s.repair],step=r&&s.stepId?r.steps[s.stepId]:null,ph=s.phase;B.dataset.phase=ph;if(s.v!==last.v)way=s.which?'wrong':'right';const oops=way==='wrong'&&ph==='step'&&step.kind!=='check'&&!s.slip;B.classList.toggle('slip',!!s.slip);
  const w=lastWords(),p=[],lone=s.say.length===1&&V.phase==='listen'&&s.say[0].match(/^(.+[.!?]) ([^.!?]+[.!?])$/),big=lone?1:s.say.length-1;
  p.push(`<p id="you" class="you done" ${w?'':'hidden'}>${w?w.html:''}</p>`);
  p.push(`<div id="say" class="n${Math.min(4,Math.ceil(s.say.join(' ').length/75))}">`+(lone?lone.slice(1):s.say).map((t,i)=>`<p data-t="${esc(lone?s.say[0]:t)}" class="${i===big&&big?'ask':''}">${esc(t)}</p>`).join('')+'</div>');
- const acts={open:btn('yes','Yes','big')+btn('no','Not yet','ghost'),ask:btn('yes','Yes','big')+btn('no','No','big'),cause:btn('yes','Let’s fix it','big'),paused:btn('resume','Go on','big'),stuck:btn('back','Go back one','big'),stop:btn('fresh','Start over','ghost')};
+ const acts={hold:btn('back','Go back one','ghost'),open:btn('yes','Yes','big')+btn('no','Not yet','ghost'),ask:btn('yes','Yes','big')+btn('no','No','big')+btn('unsure','Not sure','ghost'),cause:btn('yes','Let’s fix it','big'),paused:btn('resume','Go on','big'),stuck:btn('back','Go back one','big'),stop:btn('fresh','Start over','ghost')};
  let a=acts[ph]||'';
- if(ph==='step')a=step.kind==='find'||s.slip?'<small class="tapit">Say it, or tap the part you’re on.</small>':step.tune?btn('yes','Better','big')+btn('same','Same','ghost')+btn('worse','Worse','ghost'):(([y,n])=>btn('yes',y,'big')+btn('no',n,'ghost'))(step.btns||(/^(Tell|What)/.test(step.ask)?['Done','Not yet']:['Yes','No']));
+ if(ph==='step')a=s.which?step.which.map(([k,x])=>k==='still'?btn(k,x,'ghost'):`<button data-act="left" data-id="${k}" class="ghost">${x}</button>`).join(''):step.kind==='find'||s.slip?'<small class="tapit">Say it, or tap the part you’re on.</small>':step.tune?btn('yes','Better','big')+btn('same','Same','ghost')+btn('worse','Worse','ghost'):(([y,n])=>btn('yes',y,'big')+btn('no',n,'ghost'))(step.btns||(/^(Tell|What)/.test(step.ask)?['Done','Not yet']:['Yes','No']))+(step.third&&!s.slip?btn(...step.third,'ghost'):'');
+ if(oops){p.length=0;p.push(`<div id="say" class="n1 oops"><p>Don’t do this</p><p class="ask">${esc(oopsText(step))}</p></div>`);a='<button data-back="1" class="big">Show me the right way</button>'}
  if(ph==='cause'&&s.also)a+=btn('no','Not now','ghost');
- if(ph==='step'||ph==='ask')a+=btn('why','Why?','link');
+ if((ph==='step'&&!s.which&&!oops)||ph==='ask')a+=btn('why','Why?','link');
  const told=Object.keys(s.clues).length;if(!told||ph==='done'||ph==='listen')B.classList.remove('answers');
- if(told&&['step','ask','cause','stuck'].includes(ph))a+='<button class="link'+(ph==='step'?'':' phoneonly')+'" id="answers">'+(B.classList.contains('answers')?'Hide my answers':'Change an answer')+'</button>';
+ if(told&&!oops&&['step','ask','cause','stuck'].includes(ph))a+='<button class="link'+(ph==='step'?'':' phoneonly')+'" id="answers">'+(B.classList.contains('answers')?'Hide my answers':'Change an answer')+'</button>';
  if(!r&&ph!=='stop')a=`<div class="picks">${Object.entries(repairs).map(([k,x])=>`<button data-pick="${k}"><img src="/stills/${k}.webp" alt=""><b>${esc(x.name)}</b></button>`).join('')}</div>`;
  if(ph==='done')a=recap()+btn('fresh','Fix something else','big');
  p.push(`<div class="acts${step?.tune&&ph==='step'&&!s.slip?' three':''}">${a}</div>`);
- if(step)p.push(ph==='step'?`<details class="src"><summary>Where this comes from</summary>`:'<small class="src">From ');if(step)p.push(`${step.src.map(k=>`<a href="${sources[k][1]}" target="_blank" rel="noreferrer">${esc(sources[k][0])}</a>`).join(ph==='step'?'':' and ')}`+(ph==='step'?'</details>':'</small>'));
+ if(step&&!oops)p.push(ph==='step'?`<details class="src"><summary>Where this comes from</summary>`:'<small class="src">From ');if(step&&!oops)p.push(`${step.src.map(k=>`<a href="${sources[k][1]}" target="_blank" rel="noreferrer">${esc(sources[k][0])}</a>`).join(ph==='step'?'':' and ')}`+(ph==='step'?'</details>':'</small>'));
  const k=p.join('');if(k!==last.k){$('#talking').innerHTML=k;last.k=k;if(s.v!==last.v){$('#talking').classList.remove('new');void $('#talking').offsetWidth;$('#talking').classList.add('new')}last.v=s.v}
  board();stepsBar();show3d();ear();stage?.resize();requestAnimationFrame(fit);
 }
-function recap(){const L=V.log,n=k=>L.filter(k).length,r=repairs[V.repair],out=Object.keys(r.causes).filter(id=>id!==V.cause&&!(V.fixed||[]).includes(id)&&why(id)).length,c=new Set(L.filter(x=>x.kind==='touch'&&(V.fixed||[V.cause]).some(k=>r.causes[k]?.steps.some(id=>r.steps[id].not?.[x.part]))).map(x=>x.part)).size,re=n(x=>x.kind==='reopen');
+function recap(){const L=V.log,n=k=>L.filter(k).length,r=repairs[V.repair],out=Object.keys(r.causes).filter(id=>id!==V.cause&&!(V.fixed||[]).includes(id)&&seen(id)).length,c=new Set(L.filter(x=>x.kind==='touch'&&(V.fixed||[V.cause]).some(k=>r.causes[k]?.steps.some(id=>r.steps[id].not?.[x.part]))).map(x=>x.part)).size,re=n(x=>x.kind==='reopen');
  return `<ul class="recap">${(V.fixed||[V.cause]).map(id=>`<li><b>${esc(r.causes[id].name)}</b> put right</li>`).join('')}${out?`<li><b>${out}</b> cause${out>1?'s':''} your answers ruled out</li>`:''}${c?`<li><b>${c}</b> wrong part${c>1?'s':''} caught in time</li>`:''}${re?`<li><b>${re}</b> answer${re>1?'s':''} you changed</li>`:''}</ul>`}
+// Struck out only when their own answer speaks against this very cause.
+function seen(id){const c=repairs[V.repair].causes[id];return !!V.fixed?.includes(id)||V.tried.includes(id)||!!c.key&&!c.unseen&&!!V.clues[c.key]&&V.clues[c.key]!==c.expect[c.key]}
+const oopsText=p=>p.oops&&p.not?.[p.oops]?p.not[p.oops].split('. ')[0].replace(/\.$/,'')+'.':p.wrong||'';
 function why(id){const r=repairs[V.repair],c=r.causes[id];if(V.fixed?.includes(id))return 'Put right';if(V.tried.includes(id))return 'Tried, and it still happens';for(const [k,v] of Object.entries(c.expect))if(V.clues[k]&&V.clues[k]!==v)return r.clues[k][V.clues[k]];return ''}
 function board(){
  const el=$('#case'),r=repairs[V.repair];const slim=['step','done','hold','paused'].includes(V.phase)&&V.cause;el.hidden=!r||V.phase==='stop'||(slim&&!B.classList.contains('answers'));B.classList.toggle('board',!el.hidden);if(el.hidden)return;
- const all=Object.entries(r.causes),n=V.left.length;
- const h=(`<h2><b>${n}</b> ${n===1?'cause left':'possible causes'}</h2>`)+
- ('<ul class="causes">'+all.map(([id,c])=>{const out=!V.left.includes(id);return `<li class="${out?'out':''} ${V.cause===id?'it':''}"><b>${esc(c.name)}</b>${out?`<span>${esc(why(id))}</span>`:''}</li>`}).join('')+'</ul>')+
+ const all=Object.entries(r.causes),n=V.left.length,later=all.filter(([id])=>!V.left.includes(id)&&!seen(id));
+ const h=(`<h2><b>${n}</b> ${n===1?later.length?'to start with':'cause left':'possible causes'}</h2>`)+
+ ('<ul class="causes">'+all.map(([id,c])=>{const gone=!V.left.includes(id),out=gone&&seen(id),told=gone&&!out&&r.causes[id].key&&V.clues[c.key]===c.expect[c.key];return `<li class="${out?'out':gone?'later':''} ${V.cause===id?'it':''}"><b>${esc(c.name)}</b>${out?`<span>${esc(why(id))}</span>`:gone?`<span>${told?'You told me about this one. It comes next.':'Not checked. Next if it still happens.'}</span>`:''}</li>`}).join('')+'</ul>')+
  (Object.keys(V.clues).length?`<div class="clues"><h3>What you told me</h3>${Object.entries(V.clues).map(([k,v])=>{const q=V.said[k]?.quote;return `<button data-clue="${k}" data-value="${v==='yes'?'no':'yes'}" title="Change this"><b>${esc(r.clues[k][v])}</b>${q?`<q>${esc(q)}</q>`:''}<i>Change</i></button>`}).join('')}</div>`:'');
  if(h!==last.b){const was=new Set([...el.querySelectorAll('.out b')].map(x=>x.textContent));el.innerHTML=h;el.querySelectorAll('.out').forEach(x=>{if(!was.has(x.querySelector('b').textContent))x.classList.add('fresh')});last.b=h}
 }
 function stepsBar(){const r=repairs[V.repair],s=V.cause&&V.phase!=='cause'?r.causes[V.cause].steps:null,o=$('#steps');o.hidden=!s;if(!s)return;const at=V.phase==='done'?s.length:V.step;o.innerHTML=s.map((id,i)=>`<li class="${i<at?'did':i===at?'at':''}"><span>${i<at?'Done':i===at?'Now':'Next'}</span></li>`).join('');o.setAttribute('aria-label',V.phase==='done'?'All steps done':`Step ${at+1} of ${s.length}`)}
 async function show3d(){
- const s=V,r=repairs[s.repair];$('#ways').hidden=!(r&&s.phase==='step'&&!s.slip);
- const o=$('#oops'),p0=r?.steps[s.stepId];o.hidden=!(way==='wrong'&&last.step===s.stepId&&p0&&s.phase==='step'&&!s.slip);o.textContent=o.hidden?'':p0.oops&&p0.not?.[p0.oops]?p0.not[p0.oops].split('. ')[0].replace(/\.$/,'')+'.':p0.notyet||p0.wrong||'';const W=document.querySelectorAll('#ways button');W[0].textContent=p0?.kind==='check'?'Fixed':'Right way';W[1].textContent=p0?.kind==='check'?'Not yet':'Common mistake';
+ const s=V,r=repairs[s.repair];$('#ways').hidden=!(r&&s.phase==='step'&&!s.slip&&!r.steps[s.stepId].plain);
+ const o=$('#oops'),p0=r?.steps[s.stepId];o.hidden=!(way==='wrong'&&p0?.kind==='check'&&s.phase==='step'&&!s.slip);o.textContent=o.hidden?'':p0.notyet||p0.wrong||'';const W=document.querySelectorAll('#ways button');W[0].textContent=p0?.kind==='check'?'Fixed':'Right way';W[1].textContent=p0?.kind==='check'?'Not yet':'Common mistake';
  if(!r){$('#view').hidden=true;mark([]);return}
  $('#view').hidden=false;
-if(last.step!==s.stepId)way='right';const key=[s.repair,s.phase,s.ask,s.cause,s.stepId,s.slip,s.flip,way].join();if(key===last.s)return;const before=last;last.s=key;
+const key=[s.repair,s.phase,s.ask,s.cause,s.stepId,s.slip,s.flip,way].join();if(key===last.s)return;const before=last;last.s=key;
  const st=await model(s.repair);if(!st||last.s!==key)return;stage.resize();fit();
  const newStep=before.step!==s.stepId;last.step=s.stepId;
  document.querySelectorAll('#ways button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.way===way));
@@ -160,12 +163,12 @@ if(last.step!==s.stepId)way='right';const key=[s.repair,s.phase,s.ask,s.cause,s.
   else if(way==='wrong'&&r.parts[p.oops]){st.focus([p.oops,p.part]);mark([{part:p.oops,kind:'bad',name:nick(r,p.oops)},{part:p.part,kind:'good',name:nick(r,p.part)}])}
   else if(p.kind==='find'){st.focus(null);mark([{part:p.part,kind:'maybe',name:nick(r,p.part),tap:true},...Object.keys(p.not||{}).slice(0,small()?1:3).map(k=>({part:k,kind:'maybe',name:nick(r,k),tap:true}))].sort((a,b)=>a.part<b.part?-1:1))}
   else if(p.spots){st.focus(null);mark(way==='wrong'?[]:p.spots.map((k,i)=>({part:k,kind:'good',name:p.marks?.[i]||(i?'Same here?':'Gap here')})))}
-  else{st.focus([p.part]);mark([{part:p.part,kind:way==='wrong'?'bad':'good',name:way==='wrong'?null:nick(r,p.part),turn:way==='right'?turned?'ccw':p.turn:p.oops}])}}
+  else{st.focus([p.part]);mark(p.kind==='check'&&way==='wrong'?[]:[{part:p.part,kind:way==='wrong'?'bad':'good',name:way==='wrong'?null:nick(r,p.part),turn:way==='right'?turned?'ccw':p.turn:p.oops}])}}
  else if(s.phase==='done'){st.finish(r.causes[s.cause]?.steps.at(-1));st.focus(null);st.look('whole',{ms:1300});mark([])}
  else {st.focus(null);st.look(r.view,{ms:900});mark([]);if(s.phase==='open')st.reset()}
 }
-$('#ways').onclick=e=>{const w=e.target.dataset.way;if(w){way=w;last.step=V.stepId;show3d()}};
-$('#talking').onclick=e=>{const b=e.target.closest('button');if(!b)return;note='';if(line?.busy)line.hush();if(b.id==='answers'){B.classList.toggle('answers');last.k='';paint();stage?.resize();return}if(b.dataset.pick)send({type:'pick',id:b.dataset.pick});else if(b.dataset.act)send({type:b.dataset.act})};
+$('#ways').onclick=e=>{const w=e.target.dataset.way;if(w){way=w;last.step=V.stepId;if(line?.busy)line.hush();paint()}};
+$('#talking').onclick=e=>{const b=e.target.closest('button');if(!b)return;note='';if(line?.busy)line.hush();if(b.id==='answers'){B.classList.toggle('answers');last.k='';paint();stage?.resize();return}if(b.dataset.back){way='right';paint();return}if(b.dataset.pick)send({type:'pick',id:b.dataset.pick});else if(b.dataset.act)send({type:b.dataset.act,id:b.dataset.id})};
 $('#case').onclick=e=>{const b=e.target.closest('[data-clue]');if(b)B.classList.remove('answers'),send({type:'clue',id:b.dataset.clue,value:b.dataset.value})};
 // ---------- joining from another device ----------
 $('#join').onclick=async()=>{const url=location.origin+'/call#'+code,d=$('#share');const {qr}=await import('/engine/qr.js');
