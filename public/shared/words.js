@@ -6,7 +6,7 @@ const seen={
  toilet:{spill:[/(over|into|out of|down) (the )?(top|tall tube|open tube|overflow|big pipe)|spill|overflowing/i,/(below|under) the (top|rim)|not (going|spilling) over|tube is dry/i],
   dip:[/hose.*(under|in the water|pushed down|deep)|under ?water/i,/hose.*(clipped|above|in the air|out of)/i],taut:[/chain.*(tight|caught|stuck|trapped|short)/i,/chain.*(loose|slack|fine)/i]},
  cabinet:{wobble:[/(hinge|plate).*(loose|wobbl|moves)|wobbl/i,/(hinge|hinges|it).*(solid|firm|don't move|doesn't move)/i],lower:[/(lower|higher) than|too (low|high)|whole door (sits|hangs) (low|high)/i,/lines up|same height/i],
-  sticks:[/stick(s|ing)? out|stands? (out|away)|not flush/i,/\bflush\b/i],taper:[/(wider|bigger|narrower) at (the )?(top|bottom)|crooked|slanted|leans?|tilted|uneven/i,/gap is even|even gap/i]},
+  sticks:[/(stick|pok|jut)(s|es|ing)? out|stands? (out|away)|not flush/i,/\bflush\b/i],taper:[/(wider|bigger|narrower) at (the )?(top|bottom)|crooked|slanted|leans?|tilted|uneven|(rub|scrap|catch|hit)\w* [^.!?]*\b(at|near) the (top|bottom)/i,/gap is even|even gap/i]},
  sewing:{under:[/under(neath|side)?|on the back|below/i,/on (the )?top/i],drag:[/(pulls? back|resist|tight)/i,/(slides?|loose|no resistance|nothing holding)/i],lever:[/through the (arm|lever|hook)/i,/(missed|not (through|in)) the (arm|lever|hook)/i]}};
 // Ways people name each part. A sentence that fits two parts counts for neither, so the caller is asked again.
 const named={
@@ -14,17 +14,26 @@ const named={
  cabinet:{side:/\bfront\b|(nearest|next to|closest to|by) the door/,depth:/\bback (screw|one)|at the back|rear|(furthest|away) from the door/,height:/height|round (one|screw)|(one|single|round) (screw )?on the plate/,mount:/into the (wood|cabinet)|through the plate|mounting|holds? the plate/,release:/lever|\btab\b|clip/,cup:/\bcup\b|(sunk|screws?) in(to)? the door/},
  sewing:{bobbinscrew:/(tiny|little|small)? ?screw/,bobbin:/bobbin(?! case screw)|small spool/,dial:/dial/,discs:/discs?/,wheel:/wheel/,needle:/needle/}};
 // A phrase counts only when nothing before or inside it turns it round, such as "the chain is not tight".
-const says=(re,t)=>{const x=t.match(re);if(!x)return false;const own=/^(not|no|missed|below|under)\b/.test(x[0])||/(don't|doesn't) move/.test(x[0]);return own||!NOT.test(t.slice(0,x.index).split(/[,.;]/).pop()+x[0])};
+const says=(re,t)=>{const x=t.match(re);if(!x)return false;const own=/^(not|no|missed|below|under)\b/.test(x[0])||/(don't|doesn't) move/.test(x[0]);return own||!NOT.test(t.slice(0,x.index).split(/[,.;]|\bbut\b/).pop()+x[0])};
+// "It's dead quiet" is a yes when quiet is what the step is waiting for. Steps that ask for two things at once are left alone.
+const states=[/\b(quiet|silent|stopped)\b/,/\bclean\b/,/\b(straighter|straight|more even|evener|even now)\b/,/\bflush\b/,/\bsnug\b/,/\bsmooth\b/,/\bempty\b/,/\bflat\b/];
+const waits=[/quiet|stopped/,/clean/,/even/,/flush/,/snug/,/smooth/,/empty/,/flat/];
+export function reached(text,step){
+ const t=text.toLowerCase().replace(/’/g,"'");if(!step?.ask||/ and /.test(step.ask)||/[?]|\b(but|though|except|still|worse|if|when|less|supposed|should)\b/.test(t)||NOT.test(t)||UNSURE.test(t))return false;
+ return states.some((re,i)=>re.test(t)&&waits[i].test(step.ask.toLowerCase()));
+}
 export function match(text,state){
  const t=text.toLowerCase().replace(/’/g,"'"),unsure=UNSURE.test(t),m={intent:'unclear',repair:null,clues:[],touching:null,next:null,lead:null};
  const kinds={toilet:/toilet|flush|cistern/,cabinet:/cabinet|cupboard|kitchen door|hinge/,sewing:/sewing|bobbin|stitch|thread nest|machine.*thread/};
  for(const k in kinds)if(kinds[k].test(t)&&!(state.repair&&!/actually|instead|different/.test(t)))m.repair=k;
  const id=m.repair||state.repair;
- if(id&&!/^(why|how)\b/.test(t))for(const [k,[y,n]] of Object.entries(seen[id])){const v=unsure?null:says(n,t)?'no':says(y,t)?'yes':null;if(v&&(state.phase!=='step'))m.clues.push({id:k,value:v,quote:text})}
+ if(id&&!/^(why|how)\b|[?]/.test(t))for(const [k,[y,n]] of Object.entries(seen[id])){const v=unsure?null:says(n,t)?'no':says(y,t)?'yes':null;if(v&&(state.phase!=='step'))m.clues.push({id:k,value:v,quote:text})}
  // "I'm not holding the hose" names no part, and neither does a guess.
  if(state.phase==='step'&&!unsure){const u=t.replace(/(\b(not|never|instead of|isnt|dont|cant|havent)\b|n't\b)[^,.;]*/g,''),p=repairs[state.repair].parts;for(const k in p)if(!['door','arm','water'].includes(k)&&u.includes(p[k].name)){m.touching=k;break}
   const fit=Object.entries(named[state.repair]).filter(([k,x])=>p[k]&&x.test(u));if(!m.touching&&fit.length===1&&!/\?|^(which|where|what|is)\b/.test(t))m.touching=fit[0][0]}
+ const r=repairs[state.repair],step=state.phase==='step'&&r?.steps[r.causes[state.cause]?.steps[state.step]];
  if(m.repair)m.intent='describe';
+ else if(step&&reached(text,step))m.intent='yes';
  else if(has(t,'stop','wait','hold on','pause','hang on'))m.intent='stop';
  else if(has(t,'why'))m.intent='why';
  else if(has(t,'go back','back up','previous'))m.intent='back';

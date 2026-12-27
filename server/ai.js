@@ -1,6 +1,6 @@
 // The AI reads messy speech. It may only choose from what the guide holds, and every clue must quote the caller.
 import {repairs} from '../public/shared/repairs.js';
-import {match} from '../public/shared/words.js';
+import {match,reached} from '../public/shared/words.js';
 export const INTENTS=['describe','answer','yes','no','done','worse','same','but','go','why','different','repeat','back','stop','danger','other','unclear'];
 const str={type:'string'},nul=t=>({anyOf:[t,{type:'null'}]});
 export const schema={type:'object',additionalProperties:false,required:['intent','repair','clues','touching','next','lead'],properties:{
@@ -30,6 +30,20 @@ export function prompt(text,brain,cut){
 const empty=new Set('yes yep yeah ok okay got have has i ive im am it its is this that one the a an thing on to turn turning which way meant found holding touching my hand done now here there found see'.split(' '));
 export const flat=t=>t.toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
 const order=/(^|[.!,;:]\s*|\b(you should|you can|you need to|you'll want to|you must|please|go ahead and|try to|try|let's|just|then|and|to)\s+)(turn|unscrew|screw|pull|push|remove|replace|cut|take|lift|open|close|shut|tighten|loosen|adjust|clean|wipe|measure|hook|clip|thread|unplug|plug|press|hold|move|put|buy|pour|hit|use|drain|flush|check|rethread|swap)\b/i;
+// The free model sometimes forgets the repair when it has clearly named one. Its clues or the plain words then settle it, or nothing does.
+function mend(m,text,brain){
+ const named=Object.keys(repairs).find(k=>k===m.repair||repairs[k].name.toLowerCase()===String(m.repair||'').toLowerCase());let repair=named===brain.s.repair?null:named||null;
+ if(!repair&&!brain.s.repair&&m.intent!=='other'){const ids=(Array.isArray(m.clues)?m.clues:[]).map(c=>c.id),fit=Object.keys(repairs).filter(k=>ids.length&&ids.every(i=>repairs[k].clues[i]));repair=fit.length===1?fit[0]:null}
+ const w=match(text,brain.s);if(!repair&&w.repair&&(m.intent==='describe'||brain.s.repair))repair=w.repair;
+ if(!repair&&reached(text,brain.step))return {...m,intent:'yes',clues:[],touching:null};
+ // Where the plain words settle something for certain, they win over the model. Words that plainly mean another clue don't count for this one.
+ const own=(q,s)=>match(String(q||''),s).clues,at={...brain.s,repair:repair||brain.s.repair,phase:'ask'};
+ let clues=(Array.isArray(m.clues)?m.clues:[]).filter(c=>{const o=own(c.quote,at);return !o.length||o.some(d=>d.id===c.id)});const sure=own(text,at);
+ if(sure.length)clues=[...clues.filter(c=>!sure.some(d=>d.id===c.id)&&flat(c.quote||'')!==flat(text)),...(brain.s.phase!=='step'||m.intent==='but'?sure:sure.filter(d=>clues.some(c=>c.id===d.id)))];
+ // Repeating what we already know about the fault in hand is not news.
+ if(brain.s.phase==='step')clues=clues.filter(c=>brain.s.clues[c.id]!==c.value);
+ return {...m,clues,touching:w.touching?{part:w.touching,quote:text}:m.touching,repair,intent:repair&&repair!==brain.s.repair?'describe':m.intent};
+}
 // What the AI returned is only a claim until this has passed it.
 export function clean(m,text,brain){
  const why=[],id=m.repair&&repairs[m.repair]?m.repair:null,r=id?repairs[id]:brain.r,t=flat(text);
@@ -51,13 +65,29 @@ async function haiku(p,key,signal){
  if(!res.ok)throw Error('haiku '+res.status);const j=await res.json(),u=j.usage||{};
  return {m:j.content.find(c=>c.type==='tool_use').input,model:'claude-haiku-5-5',usd:((u.input_tokens||0)*1+(u.output_tokens||0)*5)/1e6};
 }
+// One switch for every paid AI call. Unless PAID_AI is exactly "on", the OpenAI and Anthropic keys are never used, even if they are still there.
+export const paidOn=env=>env.PAID_AI==='on';
+const FREE_WAIT=4500,SPARE='@cf/openai/gpt-oss-20b';
+// Cloudflare's own models, inside its free daily allowance. The Meter stops asking long before that allowance ends, so this never bills.
+export const FREE='@cf/zai-org/glm-4.7-flash';
+// Neurons per token, read and written (developers.cloudflare.com/workers-ai/platform/pricing).
+export const RATE={'@cf/zai-org/glm-4.7-flash':[5500,36400],'@cf/google/gemma-4-26b-a4b-it':[9091,27273],'@cf/openai/gpt-oss-20b':[18182,27273],'@cf/openai/gpt-oss-120b':[31818,68182],'@cf/meta/llama-3.3-70b-instruct-fp8-fast':[26668,204805]};
+const FORM='\nReply with one JSON object only, no other text, with exactly these keys: {"intent":one of '+INTENTS.join('|')+',"repair":id or null,"clues":[{"id":clue id,"value":"yes" or "no","quote":exact words}],"touching":{"part":part id,"quote":exact words} or null,"next":clue id or null}. Leave out lead.\nCheck before you reply:\n- Nobody has picked a repair yet and they describe one of the listed faults: always fill repair. Any other fault or object (a blocked toilet, a light, a drawer, a machine with no power) is intent other with repair null. Loo or cistern = toilet. Cupboard or its door = cabinet. Fabric, stitches or thread = sewing. If a repair is running and they turn to another one of the list, intent is describe and repair is the new one.\n- A clue is "yes" only if their words answer the question of that clue with yes. Read every clue question and take the one about the same thing. "Pokes out" is about sticking out, never about a gap that is wider at one end.\n- During a step, an improvement with nothing named as still wrong is yes ("more even now", "almost there"). It is but only if they say what is still wrong. If it is only partly better ("a bit better, still slightly off") it is but, with no clues. If what step.ask checks is now fine, it is yes, with no clues.\n- During a step, touching is the part they describe, even if it is the wrong one: compare their words with every part, and with step.lookalikes. Thick, wide or in the middle is not the thin one. Going into the wood is not the one on the plate.';
+export async function free(p,ai,signal,model=FREE){
+ const oss=model.includes('gpt-oss'),quiet=oss?{reasoning_effort:'low'}:/glm|gemma|qwen3/.test(model)?{chat_template_kwargs:{enable_thinking:false}}:{};
+ const j=await Promise.race([new Promise((_,no)=>signal?.addEventListener('abort',()=>no(Error('free slow')))),ai.run(model,{messages:[{role:'system',content:p.system+FORM},{role:'user',content:p.user}],max_tokens:oss?900:400,temperature:0,...quiet})]);
+ const t=j.choices?.[0]?.message?.content??j.response,u=j.usage||{},[a,b]=RATE[model]||[0,0];
+ const neurons=((u.prompt_tokens||0)*a+(u.completion_tokens||0)*b)/1e6;
+// It only listens. Every word the caller hears comes from the guide, so its own sentences are never used.
+ try{return {m:typeof t==='object'&&t?t:JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)),model,usd:0,neurons}}catch{throw Object.assign(Error('free unclear'),{neurons})}
+}
 // A bare yes, no or done needs no model, so it is answered at once and costs nothing.
 const YES=/^(um |uh |oh |ok |okay )?(yes|yeah|yep|yup)( (please|it is|it does|it has|sure|ok|okay|go ahead|lets go|lets do it|lets fix it))*$/,DONE=/^(um |uh |oh )?(ok|okay|sure|done|all done|right|yes done|yep done)( (done|sure|ok|okay|go ahead|lets go|lets do it|lets fix it))*$/,NO=/^(um |uh |oh )?(no|nope|not yet|nah)( (it isnt|it doesnt|its not|it hasnt|not yet|sorry))*$/;
-export async function understand(text,brain,env,{cut,allowed=true,only,hedge=1400,limit=6000}={}){
+export async function understand(text,brain,env,{cut,allowed=true,only,hedge=1400,limit=6000,spare=true,model}={}){
  const bare=brain.s.repair&&flat(text),quick=YES.test(bare)?'yes':DONE.test(bare)?'done':NO.test(bare)?'no':null;
  if(quick)return {intent:quick,repair:null,clues:[],touching:null,next:null,lead:null,blocked:[],model:'direct',usd:0,ms:0,errors:[]};
  const p=prompt(text,brain,cut),t0=Date.now(),errors=[];
- const first=only!=='haiku'&&env.OPENAI_API_KEY&&(s=>luna(p,env.OPENAI_API_KEY,s)),second=only!=='luna'&&env.ANTHROPIC_API_KEY&&(s=>haiku(p,env.ANTHROPIC_API_KEY,s));
+ const paid=paidOn(env)&&only!=='free',first=paid&&only!=='haiku'&&env.OPENAI_API_KEY&&(s=>luna(p,env.OPENAI_API_KEY,s)),second=paid&&only!=='luna'&&env.ANTHROPIC_API_KEY&&(s=>haiku(p,env.ANTHROPIC_API_KEY,s));
  // A caller will not wait, so if the first model is slow or fails, ask the second and take whichever answers first.
  if(allowed&&(first||second)){
   const quit=new AbortController(),kill=setTimeout(()=>quit.abort(),limit);let late;
@@ -68,5 +98,15 @@ export async function understand(text,brain,env,{cut,allowed=true,only,hedge=140
    return {...clean(x.m,text,brain),model:x.model,usd:x.usd,ms:Date.now()-t0,errors};
   }catch{}finally{clearTimeout(late);clearTimeout(kill);quit.abort()}
  }
- return {...match(text,brain.s),blocked:[],model:'words',usd:0,ms:Date.now()-t0,errors};
+ // No paid AI, or none left for this visitor: ask the free model. If that is slow, used up or unclear, match the words by hand.
+ let neurons=0,twice=0;
+ if(spare&&env.AI&&(!only||only==='free')){
+  const quit=new AbortController(),kill=setTimeout(()=>quit.abort(),Math.min(limit,FREE_WAIT));
+  try{const ask=x=>free(p,env.AI,quit.signal,x);
+   // Now and then a free answer gets stuck in a queue, so a second try starts after a moment. If the first model fails outright, another one takes the turn.
+   let again,went;const x=await Promise.any([ask(model).catch(e=>{if(!quit.signal.aborted)went(SPARE);throw e}),new Promise((ok,no)=>{went=x=>{if(twice)return;twice=1;ask(x).then(ok,no)};again=setTimeout(went,1800,model);quit.signal.addEventListener('abort',()=>no(Error('free slow')))})]).finally(()=>clearTimeout(again));
+   return {...clean({...mend(x.m,text,brain),lead:null},text,brain),model:x.model,usd:0,neurons:x.neurons*(1+twice),ms:Date.now()-t0,errors}}
+  catch(e){const y=e.errors?.[0]||e;neurons=(y.neurons??15)*(1+twice);errors.push(String(y.message||y).slice(0,80))}finally{clearTimeout(kill)}
+ }
+ return {...match(text,brain.s),blocked:[],model:'words',usd:0,neurons,ms:Date.now()-t0,errors};
 }

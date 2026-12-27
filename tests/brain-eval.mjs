@@ -1,6 +1,7 @@
-// Runs written caller lines through the real AI and the real gate. node tests/brain-eval.mjs [luna|haiku] [runs]
+// Runs written caller lines through the real AI and the real gate. node tests/brain-eval.mjs [luna|haiku|both|free] [runs]. For free: WRANGLER=path/to/wrangler-dist/cli.js, MODEL=optional
 import fs from 'fs';import {Brain} from '../public/shared/brain.js';import {understand} from '../server/ai.js';
-const V=process.env.KEYS,env={OPENAI_API_KEY:fs.readFileSync(V+'/OPENAI_API_KEY','utf8').trim(),ANTHROPIC_API_KEY:fs.readFileSync(V+'/ANTHROPIC_API_KEY','utf8').trim()};
+const V=process.env.KEYS,isFree=['free','words'].includes(process.argv[2]);let shut=()=>{};
+const env=process.argv[2]==='words'?{}:isFree?await (async()=>{const {getPlatformProxy}=await import(process.env.WRANGLER);const p=await getPlatformProxy({configPath:new URL('./free-ai.jsonc',import.meta.url).pathname,persist:false});shut=()=>p.dispose();return {AI:p.env.AI}})():{PAID_AI:'on',OPENAI_API_KEY:fs.readFileSync(V+'/OPENAI_API_KEY','utf8').trim(),ANTHROPIC_API_KEY:fs.readFileSync(V+'/ANTHROPIC_API_KEY','utf8').trim()};
 const only=process.argv[2]||'luna',runs=+process.argv[3]||1;
 const at={ // starting points
  new:b=>b.hello(),
@@ -56,8 +57,8 @@ const own=[
 ['clip',"done, it's clipped on",{step:'hose-check'}],['clip',"okay the hose is up in the air now",{step:'hose-check'}],['ondial',"Okay, now it's down the right slot and up the left side.",{slip:null,step:'lever-thread'}],['ondial',"okay yes, done",{slip:'dial'}],['highcheck',"yes, below the top but I still hear running water",{phase:'ask',clues:{spill:'no'}}],['heightcheck',"yes, straight and no rubbing but it's still too low",{step:'height-turn'}],['heightturn',"better, still a little low",{step:'height-turn',hears:'keep going'}],['doorcheck',"it's straight now but the whole door sits lower than its neighbour",{cause:'height'}],['heightfind',"the round one with the ring",{step:'height-turn'}],['heightfind',"one of the ones going into the wood",{slip:'mount'}],
 ['c',"nope, rock solid. it just hangs low",{clues:{lower:'yes'},phase:'ask'}]];
 export const cases=process.env.SET?(await import(process.env.SET)).default:own;
-let pass=0,n=0,ms=[],usd=0,bad=[];
-const part=(process.argv[4]||'0/1').split('/').map(Number);const jobs=cases.flatMap((c,i)=>Array(runs).fill([i,...c])).filter((_,i)=>i%part[1]===part[0]);
-await Promise.all(Array(3).fill().map(async()=>{let j;while(j=jobs.shift()){const [i,from,text,want]=j,b=new Brain();at[from](b);const m=await understand(text,b,env,{only:only==='both'?undefined:only,limit:14000});b.hear(text,m);const ok=is(want)(b);n++;ok&&pass++;ms.push(m.ms);usd+=m.usd;
+let units=0,pass=0,n=0,ms=[],usd=0,bad=[];
+const part=(process.argv[4]||'0/1').split('/').map(Number);const pick=process.env.ONLY?.split(',').map(Number);const jobs=cases.flatMap((c,i)=>Array(runs).fill([i,...c])).filter((j,i)=>i%part[1]===part[0]&&(!pick||pick.includes(j[0])));
+await Promise.all(Array(+process.env.AT_ONCE||3).fill().map(async()=>{let j;while(j=jobs.shift()){const [i,from,text,want]=j,b=new Brain();at[from](b);const m=await understand(text,b,env,{only:only==='both'?undefined:only,limit:14000,model:process.env.MODEL});b.hear(text,m);const ok=is(want)(b);n++;ok&&pass++;ms.push(m.ms);usd+=m.usd;units+=m.neurons||0;
  if(!ok||m.model==='words'||process.env.ALL)bad.push(`${ok?'ok  ':'FAIL'} ${i} [${from}] ${text}\n   want ${JSON.stringify(want)} got phase=${b.s.phase} cause=${b.s.cause} step=${b.stepId} slip=${b.s.slip} clues=${JSON.stringify(b.s.clues)} ai=${JSON.stringify({i:m.intent,r:m.repair,c:m.clues,t:m.touching,l:m.lead,b:m.blocked,e:m.errors})}\n   says: ${b.s.say.join(' ')}`)}}));
-ms.sort((a,b)=>a-b);console.log(bad.sort().join('\n').slice(0,9000));console.log(`${only}: ${pass}/${n} pass, median ${ms[ms.length>>1]} ms, slowest ${ms.at(-1)} ms, $${usd.toFixed(4)}`);
+ms.sort((a,b)=>a-b);console.log(bad.sort().join('\n').slice(0,9000));console.log(`${only}: ${pass}/${n} pass, median ${ms[ms.length>>1]} ms, slowest ${ms.at(-1)} ms, $${usd.toFixed(4)}, ${Math.round(units)} free units`);await shut();process.exit()

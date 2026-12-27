@@ -40,7 +40,7 @@ export default {
    if(req.headers.get('Upgrade')==='websocket'||m[2])return room(env,m[1]).fetch(req);
    return json({ok:true});
   }
-  if(p==='/api/today')return json({used:+(await meter(env).total()).toFixed(3),limit:+env.DAY_USD,each:+env.VISITOR_USD});
+  if(p==='/api/today'){const t=await meter(env).total();return json({paid:env.PAID_AI==='on',used:+t.usd.toFixed(3),limit:+env.DAY_USD,each:+env.VISITOR_USD,free:Math.round(t.units),freeLimit:+env.FREE_DAY,freeEach:+env.FREE_VISITOR})}
   if(['/relay','/voice/start','/trial','/trial/shoe'].includes(p)){
    if(!env.TWILIO_AUTH_TOKEN)return new Response('Phone line is off',{status:503});
    const deny=()=>new Response('Rejected',{status:403});

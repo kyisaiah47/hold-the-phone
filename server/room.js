@@ -1,8 +1,8 @@
 import {DurableObject} from 'cloudflare:workers';
 import {Brain} from '../public/shared/brain.js';
-import {understand,flat} from './ai.js';
+import {understand,flat,paidOn} from './ai.js';
 import {speak,wav,key} from './voice.js';
-import {Ears} from './ears.js';
+import {Ears,FreeEars} from './ears.js';
 import lines from './lines.json';
 const LIFE=2*3600e3,known=new Set(lines);
 const dial=path=>async apiKey=>{const r=await fetch('https://api.openai.com/v1/realtime'+path,{headers:{Upgrade:'websocket',Authorization:'Bearer '+apiKey}});if(!r.webSocket)throw Error('no socket '+r.status);r.webSocket.accept();return r.webSocket};
@@ -16,8 +16,13 @@ export class Room extends DurableObject{
  async save(){this.d.at=Date.now();this.d.state=this.brain.s;await this.ctx.storage.put('d',this.d);await this.ctx.storage.setAlarm(Date.now()+LIFE)}
  async alarm(){for(const w of this.ctx.getWebSockets())w.close(1000,'ended');await this.ctx.storage.deleteAll();this.d=null}
  get meter(){return this.env.METER.get(this.env.METER.idFromName('day'))}
- async allowed(){try{return await this.meter.ok(this.d.who)}catch{return false}}
- spend(usd){if(usd>0)this.ctx.waitUntil(this.meter.spend(this.d.who,usd))}
+ // Three rungs: paid AI while it is on and within today's limit, then the free model, then plain word matching with buttons and typing.
+ async allowed(){let l={};try{l=await this.meter.left(this.d.who)}catch{}
+  this.paid=!!l.paid&&paidOn(this.env)&&!!(this.env.OPENAI_API_KEY||this.env.ANTHROPIC_API_KEY);this.free=!!l.free&&!!this.env.AI;
+  const was=this.ai;this.ai=this.paid||this.free;if(was&&!this.ai)for(const w of this.ctx.getWebSockets('talk'))try{w.send(JSON.stringify({type:'info',ai:false}))}catch{}
+  return this.paid}
+ spend(usd,units){if(usd>0||units>0)this.ctx.waitUntil(this.meter.spend(this.d.who,usd||0,units||0))}
+ bill(e){this.spend(e.cost(),e.units?.())}
  async fetch(req){
   const u=new URL(req.url),m=u.pathname.match(/\/say\/(\d+)$/);
   if(m){const s=this.sounds.get(+m[1]);const x=s&&await s;return x?new Response(x,{headers:{'content-type':'audio/wav','cache-control':'no-store'}}):new Response(null,{status:204})}
@@ -38,7 +43,7 @@ export class Room extends DurableObject{
   const s=this.brain.s,V=this.voices();
   s.say.forEach((token,i)=>{let voice=null;
    if(known.has(token))voice=`/voice/${key(token)}.mp3`;
-   else if(this.ai!==false&&this.env.OPENAI_API_KEY&&this.ctx.getWebSockets('talk').length){const id=++this.d.n;voice=`/api/room/${this.d.code}/say/${id}`;
+   else if(this.paid&&this.env.OPENAI_API_KEY&&this.ctx.getWebSockets('talk').length){const id=++this.d.n;voice=`/api/room/${this.d.code}/say/${id}`;
     this.sounds.set(id,speak(token,this.env.OPENAI_API_KEY,{open:voiceLine}).then(x=>{this.spend(x.usd);return wav(x.pcm)}).catch(e=>{this.spend(e.usd||.003);console.log('voice',e.message);return null}));
     if(this.sounds.size>12)this.sounds.delete(this.sounds.keys().next().value)}
    for(const w of V)try{w.send(JSON.stringify({type:'text',token,last:i===s.say.length-1,interruptible:true,...(this.ctx.getTags(w).includes('talk')?{turn:s.v,voice}:{})}))}catch{}});
@@ -46,15 +51,15 @@ export class Room extends DurableObject{
  async act(f){this.turn=this.turn.then(f).then(async()=>{await this.save();this.cast()}).catch(e=>console.log('turn',e.stack));return this.turn}
  // They paused. Start reading now, and use it only if the finished sentence is the same and nothing else has moved.
  async guess(text){
-  const v=this.brain.s.v;if(!text||this.ai===false||this.early?.n>3||this.early?.key===v+flat(text))return;
-  const e=this.early={key:v+flat(text),n:(this.early?.n||0)+1};e.read=this.allowed().then(ok=>ok?understand(text,this.brain,this.env,{cut:this.cut,hedge:9e9}):null).then(m=>{this.spend(m?.usd);return m?.model==='words'?null:m}).catch(()=>null);await e.read;
+  const v=this.brain.s.v;if(!text||!this.paid||this.early?.n>3||this.early?.key===v+flat(text))return;
+  const e=this.early={key:v+flat(text),n:(this.early?.n||0)+1};e.read=this.allowed().then(ok=>ok?understand(text,this.brain,this.env,{cut:this.cut,hedge:9e9,spare:false}):null).then(m=>{this.spend(m?.usd);return m?.model==='words'?null:m}).catch(()=>null);await e.read;
  }
  async heard(text){
   if(!text)return this.cast({type:'hearing',text:''});text=text.slice(0,400);
   this.cast({type:'hearing',text,done:true});
   return this.act(async()=>{
    const e=this.early;this.early=null;let m=e&&e.key===this.brain.s.v+flat(text)?await Promise.race([e.read,new Promise(r=>setTimeout(r,1800))]):null;const early=!!m;
-   if(!m){this.ai=await this.allowed();m=await understand(text,this.brain,this.env,{cut:this.cut,allowed:this.ai});this.spend(m.usd)}this.cut=null;
+   if(!m){await this.allowed();m=await understand(text,this.brain,this.env,{cut:this.cut,allowed:this.paid,spare:this.free});this.spend(m.usd,m.neurons)}this.cut=null;
    if(m.model==='words'&&this.ai&&m.errors.length)console.log('ai',m.errors.join());
    this.brain.hear(text,m);this.brain.s.read={text,intent:m.intent,model:m.model,ms:m.ms,early,blocked:m.blocked.length};this.say();
   });
@@ -62,38 +67,42 @@ export class Room extends DurableObject{
  async webSocketMessage(ws,raw){
   const role=this.ctx.getTags(ws)[0];
   if(typeof raw!=='string'){if(role!=='talk'||raw.byteLength>96000)return;if(this.ai===false)return;
-   if(!this.ears||this.ears.dead)this.listen(ws);if(this.ears.sec>60)this.spend(this.ears.cost());this.ears.sound(raw);return}
+   if(!this.ears||this.ears.dead||this.ears.paid&&!this.paid)this.listen(ws);if(this.ears.sec>60)this.bill(this.ears);this.ears.sound(raw);return}
   if(raw.length>4000)return;let m;try{m=JSON.parse(raw)}catch{return}
   if(role==='page')return this.page(m);
-  if(m.type==='setup'){this.ai=await this.allowed();if(role==='talk')ws.send(JSON.stringify({type:'info',ai:this.ai}));if(role==='talk'&&this.ai&&this.env.OPENAI_API_KEY)this.listen(ws);this.cast();if(m.quiet)return;return this.act(async()=>{this.brain.s.say.length||this.brain.hello();this.say()})}
+  if(m.type==='setup'){await this.allowed();if(role==='talk')ws.send(JSON.stringify({type:'info',ai:this.ai}));if(role==='talk'&&this.ai)this.listen(ws);this.cast();if(m.quiet)return;return this.act(async()=>{this.brain.s.say.length||this.brain.hello();this.say()})}
   if(m.type==='lull')return this.ears?.lull();
   if(m.type==='commit'){if(!this.ears?.commit(m.more!==false))this.cast({type:'hearing',text:''});return}
   if(m.type==='prompt'&&m.last!==false)return this.heard(String(m.voicePrompt||'').trim());
   if(m.type==='interrupt'){this.cut=String(m.utteranceUntilInterrupt||'').slice(0,300);this.brain.s.log.push({who:'caller',kind:'cutin',text:this.cut});return this.cast({cutin:true})}
  }
- listen(ws){this.ears?.close();const e=this.ears=new Ears(earsLine,this.env.OPENAI_API_KEY,(kind,text)=>{
+ listen(ws){if(this.ears)this.bill(this.ears);this.ears?.close();const paid=this.paid&&this.env.OPENAI_API_KEY&&!this.deaf;
+  if(!paid&&!this.free){this.ears={dead:true,sec:0,cost:()=>0,sound(){},lull(){},commit:()=>false,close(){}};return ws.send(JSON.stringify({type:'info',ai:true,ears:false}))}
+  const on=(kind,text)=>{
    if(this.ears!==e)return;
    if(kind==='partial')this.cast({type:'hearing',text});
    if(kind==='pause')this.guess(text);
-   if(kind==='final'){this.spend(e.cost());this.heard(text)}
-   if(kind==='failed'||kind==='error'){console.log('ears',text);if(kind==='failed')try{ws.send(JSON.stringify({type:'info',ai:true,ears:false}))}catch{}}})}
+   if(kind==='final'){this.bill(e);this.heard(text)}
+   if(kind==='missed'){console.log('ears',text);this.cast({type:'hearing',text:''});this.act(async()=>{const b=this.brain,ask=b.lastAsk();b.s.say=["I didn't catch that.",ask].flat().filter(Boolean);b.s.v++;this.say()})}
+   if(kind==='failed'||kind==='error'){console.log('ears',text);if(kind==='failed'){this.cast({type:'hearing',text:''});if(e.paid&&this.free){this.deaf=true;return this.listen(ws)}try{ws.send(JSON.stringify({type:'info',ai:true,ears:false}))}catch{}}}};
+  const e=this.ears=paid?new Ears(earsLine,this.env.OPENAI_API_KEY,on):new FreeEars(this.env.AI,on);e.paid=!!paid}
  page(m){
   const b=this.brain,go={yes:()=>b.yes('page'),no:()=>b.no('page'),worse:()=>b.worse('page'),same:()=>b.same('page'),back:()=>b.back(),pause:()=>b.pause(),resume:()=>b.resume(),repeat:()=>b.repeat(),why:()=>b.why(),
    pick:()=>b.start(m.id,'page'),clue:()=>b.reopen(m.id,'page'),unsure:()=>b.unsure(),but:()=>b.but('page'),still:()=>b.no('page'),left:()=>b.r?.clues[m.id]&&b.step?.which&&b.but('page',[{id:m.id,value:'yes'}]),touch:()=>b.touch(m.part,'page'),fresh:()=>{b.reset();b.hello()}}[m.type];
   if(m.type==='prompt')return this.heard(String(m.voicePrompt||'').trim());
   if(go)return this.act(async()=>{if(go())this.say()});
  }
- webSocketClose(ws){const t=this.ctx.getTags(ws)[0];if(t==='talk'&&!this.ctx.getWebSockets('talk').some(w=>w!==ws)){if(this.ears)this.spend(this.ears.cost());this.ears?.close();this.ears=null}if(this.d)this.cast()}
+ webSocketClose(ws){const t=this.ctx.getTags(ws)[0];if(t==='talk'&&!this.ctx.getWebSockets('talk').some(w=>w!==ws)){if(this.ears)this.bill(this.ears);this.ears?.close();this.ears=null}if(this.d)this.cast()}
  webSocketError(ws){this.webSocketClose(ws)}
  // One turn at a time for a plain Twilio trial call, which has no live socket.
  async ask(text){if(text)await this.heard(text);return {say:this.brain.s.say,phase:this.brain.s.phase}}
 }
-// Counts every cent per day and per visitor, so the shared credits cannot run away.
+// Counts every cent and every free unit, per day and per visitor. Free units stop well short of Cloudflare's 10,000 a day, because going past that would cost money.
 export class Meter extends DurableObject{
  day(){return new Date().toISOString().slice(0,10)}
- async ok(who){const d=this.day(),[a=0,b=0]=await Promise.all([this.ctx.storage.get(d),this.ctx.storage.get(d+who)]);return a<+this.env.DAY_USD&&b<+this.env.VISITOR_USD}
- async spend(who,usd){const d=this.day();for(const k of [d,d+who])await this.ctx.storage.put(k,((await this.ctx.storage.get(k))||0)+usd);if(!await this.ctx.storage.getAlarm())await this.ctx.storage.setAlarm(Date.now()+864e5)}
+ async left(who){const d=this.day(),[a=0,b=0,c=0,f=0]=await Promise.all([d,d+who,'u'+d,'u'+d+who].map(k=>this.ctx.storage.get(k)));return {paid:a<+this.env.DAY_USD&&b<+this.env.VISITOR_USD,free:c<+(this.env.FREE_DAY||0)&&f<+(this.env.FREE_VISITOR||0)}}
+ async spend(who,usd,units=0){const d=this.day();for(const [k,n] of [[d,usd],[d+who,usd],['u'+d,units],['u'+d+who,units]])if(n)await this.ctx.storage.put(k,((await this.ctx.storage.get(k))||0)+n);if(!await this.ctx.storage.getAlarm())await this.ctx.storage.setAlarm(Date.now()+864e5)}
  async tries(who,max){const k='t'+this.day()+who,n=((await this.ctx.storage.get(k))||0)+1;await this.ctx.storage.put(k,n);return n<=max}
- async total(){return (await this.ctx.storage.get(this.day()))||0}
+ async total(){const [a=0,b=0]=await Promise.all([this.ctx.storage.get(this.day()),this.ctx.storage.get('u'+this.day())]);return {usd:a,units:b}}
  async alarm(){const d=this.day();for(const k of (await this.ctx.storage.list()).keys())if(!k.includes(d))await this.ctx.storage.delete(k);await this.ctx.storage.setAlarm(Date.now()+864e5)}
 }

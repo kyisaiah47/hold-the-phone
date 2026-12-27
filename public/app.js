@@ -91,7 +91,7 @@ async function talk(quiet){
   if(k==='line')speaking(v);
   if(k==='partial'){hearing=v;heard()}
   if(k==='nomic')note='No microphone. Type below and I’ll still talk.';
-  if(k==='noears')note='Listening is off. Type below.';
+  if(k==='noears')note='Listening is off. Tap an answer or type below.';
   if(k==='browserears')note='Your browser is doing the listening.';
   if(k==='end'){line=null;note=v==='moved'?'The voice moved to your other device.':'';$('#bar').dataset.mode='off';ear()}});
  try{await l.start({quiet})}catch{line=null;note='The voice line did not open. Type below.';ear()}
