@@ -7,7 +7,7 @@ const at={ // starting points
  t:b=>b.start('toilet'),t1:b=>{b.start('toilet');b.no()},t2:b=>{b.start('toilet');b.no();b.no()},high:b=>{b.start('toilet');b.yes();b.yes()},highcause:b=>{b.start('toilet');b.yes()},
  hosefind:b=>{b.start('toilet');b.no();b.yes();b.yes()},
  c:b=>b.start('cabinet'),c2:b=>{b.start('cabinet');b.no()},side:b=>{b.start('cabinet');b.clues([{id:'wobble',value:'no'},{id:'lower',value:'no'},{id:'sticks',value:'no'},{id:'taper',value:'yes'}],'caller');b.yes()},
- ...Object.fromEntries([['sideturn','cabinet','side',1],['depthturn','cabinet','depth',1],['doorcheck','cabinet','side',2],['wateroff','toilet','chain',0],['hosecheck','toilet','hose',2],['highcheck','toilet','high',2],['sewtest','sewing','takeup',2]].map(([k,r,cause,step])=>[k,b=>{b.start(r);Object.assign(b.s,{phase:'step',cause,step,ask:null,clues:{...b.r.causes[cause].expect}});b.repeat()}])),
+ ...Object.fromEntries([['sideturn','cabinet','side',1],['depthturn','cabinet','depth',1],['doorcheck','cabinet','side',2],['heightcheck','cabinet','height',2],['heightturn','cabinet','height',1],['heightfind','cabinet','height',0],['wateroff','toilet','chain',0],['hosecheck','toilet','hose',2],['highcheck','toilet','high',2],['sewtest','sewing','takeup',2]].map(([k,r,cause,step])=>[k,b=>{b.start(r);Object.assign(b.s,{phase:'step',cause,step,ask:null,clues:{...b.r.causes[cause].expect}});b.repeat()}])),
  s:b=>{b.start('sewing')},s1:b=>{b.start('sewing');b.yes()},tcause:b=>{b.start('sewing');b.yes();b.clues([{id:'under',value:'yes'},{id:'drag',value:'no'}],'caller')}};
 const is=(o)=>b=>Object.entries(o).every(([k,v])=>k==='clues'?Object.entries(v).every(([a,c])=>b.s.clues[a]===c):k==='noclue'?!b.s.clues[v]:k==='step'?b.stepId===v:k==='hears'?new RegExp(v,'i').test(b.s.say.join(' ')):k==='left'?b.left().join()===v:b.s[k]===v);
 const own=[
@@ -50,7 +50,9 @@ const own=[
 ['sideturn',"honestly it looks exactly the same",{step:'side-turn',hears:'one more'}],['sideturn',"yeah it's looking straighter now",{step:'door-check'}],['depthturn',"it's sticking out even more now",{step:'depth-turn',hears:'undo'}],['depthturn',"I turned it",{step:'depth-turn',hears:'what you see'}],
 ['depthturn',"better, it's nearly flush",{step:'door-check'}],['doorcheck',"I've shut it",{step:'door-check'}],['doorcheck',"yep it's dead straight and nothing rubs",{phase:'done'}],['doorcheck',"nearly but it still catches a bit",{step:'side-turn'}],
 ['wateroff',"okay, turned it",{step:'water-off'}],['wateroff',"it's off, the hissing's stopped",{step:'chain-find'}],['wateroff',"it's still filling",{step:'water-off'}],['hosecheck',"okay it's full",{step:'hose-check'}],['hosecheck',"it's gone dead quiet",{phase:'done'}],
-['highcheck',"it's going over even more now",{step:'high-check',hears:'other way'}],['sewtest',"done, sewed a line",{step:'sew-test'}],['sewtest',"oh wow, it's all clean underneath",{phase:'done'}]];
+['highcheck',"it's going over even more now",{step:'high-check',hears:'other way'}],['sewtest',"done, sewed a line",{step:'sew-test'}],['sewtest',"oh wow, it's all clean underneath",{phase:'done'}],
+['highcheck',"yes, below the top but I still hear running water",{phase:'ask',clues:{spill:'no'}}],['heightcheck',"yes, straight and no rubbing but it's still too low",{step:'height-turn'}],['heightturn',"better, still a little low",{step:'height-turn',hears:'keep going'}],['doorcheck',"it's straight now but the whole door sits lower than its neighbour",{cause:'height'}],['heightfind',"the round one with the ring",{step:'height-turn'}],['heightfind',"one of the ones going into the wood",{slip:'mount'}],
+['c',"nope, rock solid. it just hangs low",{clues:{lower:'yes'},phase:'ask'}]];
 export const cases=process.env.SET?(await import(process.env.SET)).default:own;
 let pass=0,n=0,ms=[],usd=0,bad=[];
 const part=(process.argv[4]||'0/1').split('/').map(Number);const jobs=cases.flatMap((c,i)=>Array(runs).fill([i,...c])).filter((_,i)=>i%part[1]===part[0]);

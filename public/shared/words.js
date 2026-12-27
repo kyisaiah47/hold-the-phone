@@ -10,7 +10,7 @@ const seen={
 // Ways people name each part. A sentence that fits two parts counts for neither, so the caller is asked again.
 const named={
  toilet:{overflow:/(big|fat|open|tall|middle|wide) (open )?(pipe|tube)|overflow/,hose:/hose|straw|(thin|skinny|small|little|bendy) (rubber )?tube/,screw:/screw|knob on top/,float:/float|cup|ball/,flapper:/flapper|\bflap\b|rubber (flap|plug|thing)/,chain:/chain/,lever:/(flush|metal) (lever|handle|arm)/,supply:/shut ?off|on the wall|by the floor|blue handle|valve (behind|below|under)/},
- cabinet:{side:/\bfront\b|(nearest|next to|closest to|by) the door/,depth:/\bback (screw|one)|at the back|rear|(furthest|away) from the door/,height:/height|(one|single|round) (screw )?on the plate/,mount:/into the (wood|cabinet)|through the plate|mounting|holds? the plate/,release:/lever|\btab\b|clip/,cup:/\bcup\b|(sunk|screws?) in(to)? the door/},
+ cabinet:{side:/\bfront\b|(nearest|next to|closest to|by) the door/,depth:/\bback (screw|one)|at the back|rear|(furthest|away) from the door/,height:/height|round (one|screw)|(one|single|round) (screw )?on the plate/,mount:/into the (wood|cabinet)|through the plate|mounting|holds? the plate/,release:/lever|\btab\b|clip/,cup:/\bcup\b|(sunk|screws?) in(to)? the door/},
  sewing:{bobbinscrew:/(tiny|little|small)? ?screw/,bobbin:/bobbin(?! case screw)|small spool/,dial:/dial/,discs:/discs?/,wheel:/wheel/,needle:/needle/}};
 export function match(text,state){
  const t=text.toLowerCase(),m={intent:'unclear',repair:null,clues:[],touching:null,next:null,lead:null};
@@ -27,6 +27,7 @@ export function match(text,state){
  else if(has(t,'repeat','again','say that','what was that'))m.intent='repeat';
  else if(has(t,'different','doesn\'t look like','not the same'))m.intent='different';
  else if(has(t,'go on','continue','ready','carry on'))m.intent='go';
+ else if(state.phase==='step'&&/\b(yes|yeah|yep|better|straight|below|closer|quiet|level)\b.*\b(but|though)\b.*\b(still|bit|little|hear|also|now)\b/.test(t))m.intent='but';
  else if(state.phase==='step'&&has(t,'worse','wrong way','wider','bigger'))m.intent='worse';
  else if(state.phase==='step'&&has(t,'the same','no change','no different','nothing changed'))m.intent='same';
  else if(has(t,'no','nope','not yet','still','didn\'t'))m.intent='no';

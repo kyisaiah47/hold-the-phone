@@ -53,6 +53,7 @@ export class Brain{
   const had=s.cause;
   if(changed){s.tried=[];if(had||s.phase==='stuck'){s.cause=null}}
   if(had&&this.left().includes(had)&&!changed&&s.phase==='step')return null;
+  if(had&&this.left().includes(had)&&!changed&&s.phase==='cause')return this.#say(...lead,'That fits too.','Shall we fix it?');
   if(changed){this.#note('us','reopen',{from:had});return this.#next([who==='page'?'You changed that on the page.':null,...lead],prefer)}
   this.#note('us','ruled',{n:before-this.left().length});
   return this.#next(lead,prefer);
@@ -72,6 +73,21 @@ export class Brain{
    s.flip=!s.flip;return this.#say(...lead,'Then it goes the other way. Undo that quarter turn first.',this.line,this.step.ask)}
   s.same=(s.same||0)+1;if(s.same>2)return recheck("It should have moved by now, so let's make sure it is the right screw.");
   return this.#say(...lead,'Give it one more quarter turn the same way, then look again.',this.step.ask);
+ }
+ // What we checked is right, but trouble is left. Keep the good news and go after the rest.
+ but(who,list=[]){
+  const s=this.s,p=this.step,c=this.r.causes[s.cause];
+  if(p.tune){this.#note(who,'tune',{id:this.stepId,how:'better'});s.turns=(s.turns||0)+1;s.same=0;if(s.turns>7)return this.#giveUp("I'll stop here rather than keep turning.");
+   return this.#say("That's the right way, so keep going. One more quarter turn, then look again.",p.ask)}
+  if(p.kind!=='check'||!c.key)return this.no(who);
+  list=list.filter(x=>this.r.clues[x.id]);const same=list.some(x=>c.expect[x.id]===x.value&&x.id===c.key);
+  if(same||(c.again&&!list.length))return this.no(who);
+  this.#note(who,'but',{id:this.stepId});if(p.water==='on')s.shut=false;
+  s.fixed=[...(s.fixed||[]),s.cause];s.tried.push(s.cause);
+  for(const [k,v] of Object.entries(c.after||{[c.key]:flip(c.expect[c.key])})){s.clues[k]=v;s.said[k]={quote:null,who:'us'}}
+  for(const x of list){s.clues[x.id]=x.value;s.said[x.id]={quote:x.quote||null,who};this.#note(who,'clue',x)}
+  if(!this.left().length){s.cause=null;s.phase='stuck';s.ask=null;return this.#say('That part is right now.','What is left needs a guide for your exact model.')}
+  s.cause=null;return this.#next(['That part is right now, so something else is going on too.']);
  }
  #giveUp(line){const s=this.s;s.tried.push(s.cause);this.#note('us','unfixed',{id:s.cause});s.cause=null;s.phase='stuck';s.ask=null;return this.#say(line,'That needs a guide for your exact model.')}
  worse(who,lead=[]){const s=this.s,p=this.step;if(s.phase!=='step')return this.#say(this.lastAsk());if(s.slip)return this.yes(who);if(p.tune)return this.tune('worse',who,lead);
@@ -161,6 +177,11 @@ export class Brain{
   if(!s.repair)return this.#say(...lead,MENU);
   if(m.intent==='back')return this.back();
   if(m.intent==='repeat')return this.repeat();
+  if(m.intent==='but'&&s.phase==='step'&&!s.slip)return this.but(who,m.clues);
+  // At a check, an observation is the result: the fault gone is a yes, another fault showing is trouble left.
+  if(m.clues?.length&&s.phase==='step'&&this.step.kind==='check'&&!s.slip&&['answer','describe'].includes(m.intent)){const K=Object.entries(this.r.causes),e=this.r.causes[s.cause];
+   if(m.clues.some(c=>K.some(([,x])=>x.key===c.id&&x.expect[c.id]===c.value)))return this.but(who,m.clues);
+   if(m.clues.some(c=>c.id===e.key&&c.value!==e.expect[e.key]))return this.yes(who,lead)}
   if(m.clues?.length){
    if(m.clues.some(c=>s.clues[c.id]&&s.clues[c.id]!==c.value))lead.splice(0,9,"Okay, that changes things.");
    const open=s.phase==='open',x=open?null:this.clues(m.clues,who,m.next,lead);

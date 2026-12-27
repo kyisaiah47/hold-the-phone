@@ -16,12 +16,13 @@
   <a class="plain homeonly" href="/call">Open the call screen</a>
 </header>
 <div id="view"><div id="stage" aria-hidden="true"></div><svg id="marks" aria-hidden="true"></svg><div id="tags"></div>
-<div id="ways" role="group" aria-label="Show" hidden><button data-way="right">Right way</button><button data-way="wrong">Common mistake</button></div></div>
+<div id="ways" role="group" aria-label="Show" hidden><p id="oops" hidden></p><button data-way="right">Right way</button><button data-way="wrong">Common mistake</button></div></div>
 <main id="home">
   <section id="hero">
     <h1>Say what’s broken. We’ll find the right part together.</h1>
     <p>Your hands are full, so talk. An AI helper listens, rules out the wrong causes, and checks which part you’re on before you turn anything.</p>
     <div class="go"><button id="talk" class="big"><i class="mic"></i>Start talking</button><button id="type" class="ghost">Type instead</button></div>
+    <button id="havecode" class="link" type="button">I have a call code</button>
     <form id="code"><label for="digits">Already on a call? Enter its code</label><input id="digits" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="5 numbers"><button class="ghost">Join</button></form>
   </section>
   <section id="test"><div id="told" aria-live="polite"><h2>This door leans. Which screw fixes it?</h2><p>Tap one of the two.</p></div></section>

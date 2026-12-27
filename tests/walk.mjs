@@ -16,7 +16,7 @@ const say=async t=>{const was=await ver();await p.fill('#words',t);await p.press
 const tap=async s=>{const was=await ver();await p.click(s);await p.waitForFunction(w=>document.querySelector('#say')?.textContent!==w,was,{timeout:6000}).catch(()=>bad.push('no change on '+s))};
 export {p,say,tap,shot,bad};
 await p.goto(url);await p.waitForTimeout(2500);await shot('home');
-await p.click('.tag[data-part=depth]');await shot('home-wrong');await p.click('#retry');await shot('home-right');
+await p.click('.tag[data-part=depth]');await shot('home-wrong');await p.click('#retry');await p.waitForTimeout(2600);await shot('home-right');
 await p.click('#type');await p.waitForSelector('#say');await shot('start');
 await say('my kitchen cupboard door is crooked, it rubs the one next to it at the top');await shot('question');
 await say("no, the hinges are solid and it's the same height as the others");await shot('narrowed');
@@ -25,7 +25,7 @@ await shot('cause');await tap('[data-act=yes]');await shot('find');
 await say("I'm on the back one");await shot('stopped');
 await say("okay the front screw, nearest the door");await shot('turn');
 await p.click('[data-way=wrong]');await shot('mistake');
-await tap('[data-act=why]');await tap('[data-act=yes]');await shot('check');await tap('[data-act=yes]');await shot('done');
+await tap('[data-act=why]');await tap('[data-act=yes]');await shot('check');await tap('[data-act=yes]');await p.waitForTimeout(2800);await shot('done');
 await p.click('#join');await p.waitForTimeout(400);await shot('share');
 if(size==='phone'){await p.goto(url+'/call#12345');await shot('call')}
 await p.goto(url+'/manual.html');await shot('manual');await p.goto(url+'/photo.html');await shot('photo');
