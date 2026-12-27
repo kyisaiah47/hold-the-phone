@@ -8,10 +8,12 @@ A repair line for jobs that need both hands. Say what is wrong in your own words
 
 ## Try this
 
-1. Pick **Cabinet door** and say, "My kitchen door hangs crooked, it leans to one side."
-2. When it sends you to the side screw, say, "I'm on the front one."
-3. Watch the model mark the wrong screw, then move to the right one.
-4. Talk over it. Change your mind. Ask why. Say it is still not fixed.
+1. Choose **Start talking** or **Type instead**, pick **Cabinet door** and say, "It leans, the gap is wider at the top."
+2. It checks that nothing is loose before blaming a screw. Say, "Both hinges are solid."
+3. It names the cause. Say, "Yes, let's fix it."
+4. It asks for the front screw. Say, "I'm on the back one."
+5. It stops you and the model marks the wrong screw. Say, "Okay, now I'm on the front one."
+6. Talk over it. Change an answer. Ask why. Say it is still not fixed.
 
 ## Three repairs
 
@@ -21,7 +23,7 @@ A repair line for jobs that need both hands. Say what is wrong in your own words
 | Crooked cabinet door | side screw, depth screw, height screw, mounting screws | 4 |
 | Sewing machine making loops underneath | top tension dial, take-up lever, bobbin | 3 |
 
-There is no mains electricity, gas or pressurised plumbing work. Each step names its source, mostly the makers' own instructions (Kohler, Korky, Blum, Singer, Brother). The shoelace guide is only a short test for Twilio's trial calls.
+There is no mains electricity, gas or pressurised plumbing work. Each step names its source, mostly the makers' own instructions (Kohler, Fluidmaster, Korky, Blum, Singer, Husqvarna Viking). The shoelace guide is only a short test for Twilio's trial calls.
 
 ## What the AI does, and what it is not allowed to do
 
@@ -62,9 +64,10 @@ It works without keys in word matcher mode. For the full version add `OPENAI_API
 | Check | Command |
 |---|---|
 | Rules, clues and safety gates | `npm test` |
-| Reading 82 caller sentences | `KEYS=<folder> node tests/brain-eval.mjs both 1 0/1` |
+| Reading 92 caller sentences | `KEYS=<folder> node tests/brain-eval.mjs both 1 0/1` |
 | Simulated ConversationRelay call | `TWILIO_TEST_TOKEN=test-only-token node tests/line.mjs http://localhost:8803` |
 | Every screen, desktop and phone | `node tests/walk.mjs desk URL OUT` |
+| The lines under "Try this" | `node tests/readme.mjs URL` |
 | One full repair by computer voice | `node tests/voice.mjs toilet URL OUT desk` |
 
 ## Limits
@@ -74,6 +77,8 @@ It works without keys in word matcher mode. For the full version add `OPENAI_API
 - It cannot see your repair. It relies on what you tell it.
 - Finding a part in a photo is an optional helper and often gives no answer. It never moves a repair forward.
 
-## Credits
+## Licence and credits
+
+The code, guide wording and 3D models are under the [MIT licence](LICENSE). The items below keep their own licences.
 
 [three.js](https://threejs.org/) (MIT), Gabarito by Fontsource (OFL), qrcode-generator (MIT), Twilio's Node library (MIT). The optional photo helper uses [Google OWL-ViT](https://huggingface.co/google/owlvit-base-patch32) in [Xenova's ONNX conversion](https://huggingface.co/Xenova/owlvit-base-patch32), Transformers.js and ONNX Runtime Web. The older manual search uses titles from [iFixit](https://www.ifixit.com/) under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/), kept separate from the rest. The 3D models and guide wording are original. Built with help from Claude and Codex.

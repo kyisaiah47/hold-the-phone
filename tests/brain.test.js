@@ -51,7 +51,7 @@ test('done never passes a check, only what they see does',()=>{
  for(const [id,r] of Object.entries(repairs))for(const [cause,k] of Object.entries(r.causes))k.steps.forEach((st,i)=>{const p=r.steps[st];if(p.kind!=='check'&&!p.look&&!p.tune)return;
   const b=new Brain();b.start(id);Object.assign(b.s,{phase:'step',cause,step:i,clues:{...k.expect}});talk(b,{intent:'done'});assert.equal(b.stepId,st,st);assert.equal(b.s.phase,'step')})});
 test('worse undoes the turn, twice worse or three times the same rechecks the screw',()=>{
- for(const cause of ['side','depth','height']){const mk=()=>{const b=new Brain();b.start('cabinet');Object.assign(b.s,{phase:'step',cause,step:1,clues:{...repairs.cabinet.causes[cause].expect}});return b};
+ for(const cause of ['side','depth','height']){const mk=()=>{const b=new Brain();b.start('cabinet');Object.assign(b.s,{phase:'step',cause,step:repairs.cabinet.causes[cause].steps.indexOf(cause+'-turn'),clues:{...repairs.cabinet.causes[cause].expect}});return b};
   let b=mk();assert.match(b.line,/ clockwise/);const [x]=talk(b,{intent:'worse'});assert.match(x,/Undo.*anticlockwise/);assert.equal(b.stepId,cause+'-turn');talk(b,{intent:'worse'});assert.equal(b.stepId,cause+'-find');
   b=mk();talk(b,{intent:'same'},{intent:'same'},{intent:'same'});assert.equal(b.stepId,cause+'-find');
   b=mk();const [q]=talk(b,{intent:'no'});assert.match(q,/same as before, or worse/);talk(b,{intent:'yes'});assert.equal(b.stepId,cause==='height'?'height-check':'door-check');talk(b,{intent:'no'});if(cause!=='height'){assert.match(b.s.say[0],/What is still off/);b.no('page')}assert.equal(b.stepId,cause+'-turn')}});
@@ -81,3 +81,31 @@ test('not sure gets a way to tell, then another question',()=>{const b=new Brain
 test('water that climbs twice stops the turning',()=>{const b=new Brain();b.start('toilet');b.yes();b.yes();step(b,'high-check');b.worse('caller');assert.equal(b.s.phase,'step');b.worse('caller');assert.equal(b.s.phase,'stuck');assert.equal(b.s.say[0],'Stop turning it now.')});
 test('the right part and the finished action can come in one sentence',()=>{const b=new Brain();b.start('sewing');Object.assign(b.s,{phase:'step',cause:'tension',step:1,ask:null,clues:{under:'yes',drag:'no'}});talk(b,{touching:'needle'},{t:"presser foot, it's up and the thread is out",intent:'done',touching:'foot'});assert.equal(b.stepId,'rethread')});
 test('still running after the hose moves on to the chain',()=>{const b=new Brain();b.start('toilet');talk(b,{clues:[c('spill','no'),c('dip','yes')]});b.yes();step(b,'hose-check');b.no('page');assert.equal(b.s.ask,'taut')});
+
+test('jumping ahead to a later part is not treated as a mistake',()=>{const b=new Brain();b.start('sewing');Object.assign(b.s,{phase:'step',cause:'tension',step:0,ask:null,clues:{under:'yes',drag:'no'}});talk(b,{touching:'foot'});assert.equal(b.s.slip,null);assert.equal(b.stepId,'wheel-up');assert.match(b.s.say[0],/get to that/);talk(b,{touching:'dial'});assert.equal(b.s.slip,'dial')});
+
+import {match} from '../public/shared/words.js';
+test('without the AI, a no or a doubt never counts as a yes',()=>{
+ const at=(r,o)=>{const b=new Brain();b.start(r);Object.assign(b.s,o);return b},hear=(b,t)=>b.hear(t,match(t,b.s));
+ for(const t of ["It is not unplugged","It isn't unplugged","I'm not sure","I don't know, maybe","it is still plugged in"]){const b=at('sewing',{});hear(b,t);assert.equal(b.s.phase,'open',t)}
+ {const b=at('sewing',{});hear(b,'yes, it is unplugged');assert.equal(b.s.phase,'ask')}
+ for(const t of ["I'm not holding the thin refill hose","I'm not sure, maybe the hose","it isn't the hose"]){const b=at('toilet',{phase:'step',cause:'hose',step:0,ask:null,clues:{spill:'no',dip:'yes'}});hear(b,t);assert.equal(b.stepId,'hose-find',t)}
+ for(const [r,k,t] of [['toilet','taut','the chain is not tight'],['toilet','dip','the hose is not under water'],['cabinet','wobble',"the hinges aren't firm"]])assert.ok(!match(t,{repair:r,phase:'ask'}).clues.some(c=>c.id===k&&c.value===(r==='cabinet'?'no':'yes')),t);
+ assert.deepEqual(match('it is not flush',{repair:'cabinet',phase:'ask'}).clues.map(c=>c.id+c.value),['sticksyes'])});
+test('even a wrong AI reading cannot say the machine is unplugged',()=>{const b=new Brain();b.start('sewing');b.hear('It is not unplugged',{intent:'yes',clues:[]});assert.equal(b.s.phase,'open')});
+test('a wall handle that will not close ends the turning',()=>{const b=new Brain();b.start('toilet');Object.assign(b.s,{phase:'step',cause:'chain',step:0,ask:null,clues:{spill:'no',dip:'no',taut:'yes'}});talk(b,{intent:'no'});assert.equal(b.s.phase,'step');talk(b,{intent:'no'});assert.equal(b.s.phase,'hold');assert.match(b.s.say[0],/plumber/);b.yes('caller');assert.equal(b.s.phase,'hold')});
+test('the slow leak is timed with the water off',()=>{const b=new Brain();b.start('toilet');Object.assign(b.s,{phase:'step',cause:'flapper',step:4,ask:null,shut:true,clues:{spill:'no',dip:'no',taut:'no'}});b.yes();assert.match(b.s.say.join(' '),/water back on.*pencil/);b.yes();assert.equal(b.stepId,'flap-shut');b.yes();assert.equal(b.s.shut,true);assert.doesNotMatch(b.s.say.join(' '),/back on/);b.yes();assert.equal(b.s.phase,'done');assert.match(b.s.say[0],/water back on/)});
+test('a plain hinge screw is loosened, not turned',()=>{const b=new Brain();b.start('cabinet');Object.assign(b.s,{phase:'step',cause:'depth',step:1,ask:null,clues:{wobble:'no',lower:'no',sticks:'yes',taper:'no'}});b.no();assert.equal(b.s.phase,'hold');assert.match(b.s.say[0],/loosen/);b.yes();assert.equal(b.stepId,'door-check')});
+test('seeing the arm finishes the wheel step',()=>{for(const [t,id] of [['I can see the metal arm now','foot-up'],["I can't see the arm",'wheel-up']]){const b=new Brain();b.start('sewing');Object.assign(b.s,{phase:'step',cause:'tension',step:0,ask:null,clues:{under:'yes',drag:'no'}});talk(b,{t,intent:'answer',touching:'lever'});assert.equal(b.stepId,id);assert.equal(b.s.slip,null)}});
+
+test('the repair working is progress, not a changed answer',()=>{const at=(id,cause,st)=>{const b=new Brain();b.start(id);Object.assign(b.s,{phase:'step',cause,ask:null,step:repairs[id].causes[cause].steps.indexOf(st),clues:{...repairs[id].causes[cause].expect}});return b},dip=[{id:'dip',value:'no',quote:'clipped on'}],drag=[{id:'drag',value:'yes',quote:'pulls back'}];
+ for(const intent of ['yes','done','answer']){const b=at('toilet','hose','hose-clip');b.hear("Done, it's clipped on.",{intent,clues:dip});assert.equal(b.stepId,'hose-check',intent);assert.equal(b.s.cause,'hose')}
+ let b=at('sewing','tension','lever-thread');b.hear('Yes, now it pulls back.',{intent:'yes',clues:drag});assert.equal(b.s.cause,'tension');
+ // Taking an answer back still reopens the case, and so does new evidence before the hands have done anything.
+ b=at('toilet','hose','hose-clip');b.hear('Actually I was wrong, that hose is up in the air.',{intent:'answer',clues:dip});assert.notEqual(b.s.cause,'hose');
+ b=at('toilet','hose','hose-find');b.hear('It is clipped at the top.',{intent:'answer',clues:dip});assert.notEqual(b.s.cause,'hose');
+ // A wrong part still blocks the step.
+ b=at('toilet','hose','hose-clip');b.s.slip='overflow';b.hear("Done, it's clipped on.",{intent:'done',clues:dip});assert.equal(b.stepId,'hose-clip')});
+
+test('a blocked toilet or a wrong number never starts a repair',()=>{let b=new Brain();b.hello();b.hear("the toilet is blocked",{intent:'other',repair:'toilet',clues:[]});assert.equal(b.s.repair,null);
+ b=new Brain();b.hello();b.hear('Sorry, wrong number.',{intent:'stop',clues:[]});assert.equal(b.s.phase,'listen')});

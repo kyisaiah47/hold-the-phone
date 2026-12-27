@@ -116,7 +116,7 @@ function paint(){
  const w=lastWords(),p=[],lone=s.say.length===1&&V.phase==='listen'&&s.say[0].match(/^(.+[.!?]) ([^.!?]+[.!?])$/),big=lone?1:s.say.length-1;
  p.push(`<p id="you" class="you done" ${w?'':'hidden'}>${w?w.html:''}</p>`);
  p.push(`<div id="say" class="n${Math.min(4,Math.ceil(s.say.join(' ').length/75))}">`+(lone?lone.slice(1):s.say).map((t,i)=>`<p data-t="${esc(lone?s.say[0]:t)}" class="${i===big&&big?'ask':''}">${esc(t)}</p>`).join('')+'</div>');
- const acts={hold:btn('back','Go back one','ghost'),open:btn('yes','Yes','big')+btn('no','Not yet','ghost'),ask:btn('yes','Yes','big')+btn('no','No','big')+btn('unsure','Not sure','ghost'),cause:btn('yes','Let’s fix it','big'),paused:btn('resume','Go on','big'),stuck:btn('back','Go back one','big'),stop:btn('fresh','Start over','ghost')};
+ const acts={hold:(step?.then?btn('yes','Both are tight','big'):'')+btn('back','Go back one','ghost'),open:btn('yes','Yes','big')+btn('no','Not yet','ghost'),ask:btn('yes','Yes','big')+btn('no','No','big')+btn('unsure','Not sure','ghost'),cause:btn('yes','Let’s fix it','big'),paused:btn('resume','Go on','big'),stuck:btn('back','Go back one','big'),stop:btn('fresh','Start over','ghost')};
  let a=acts[ph]||'';
  if(ph==='step')a=s.which?step.which.map(([k,x])=>k==='still'?btn(k,x,'ghost'):`<button data-act="left" data-id="${k}" class="ghost">${x}</button>`).join(''):step.kind==='find'||s.slip?'<small class="tapit">Say it, or tap the part you’re on.</small>':step.tune?btn('yes','Better','big')+btn('same','Same','ghost')+btn('worse','Worse','ghost'):(([y,n])=>btn('yes',y,'big')+btn('no',n,'ghost'))(step.btns||(/^(Tell|What)/.test(step.ask)?['Done','Not yet']:['Yes','No']))+(step.third&&!s.slip?btn(...step.third,'ghost'):'');
  if(oops){p.length=0;p.push(`<div id="say" class="n1 oops"><p>Don’t do this</p><p class="ask">${esc(oopsText(step))}</p></div>`);a='<button data-back="1" class="big">Show me the right way</button>'}
@@ -158,7 +158,7 @@ const key=[s.repair,s.phase,s.ask,s.cause,s.stepId,s.slip,s.flip,way].join();if(
  if(s.phase==='ask'){const c=r.clues[s.ask],k=Object.entries(r.causes).find(([,x])=>x.key===s.ask&&x.expect[s.ask]==='yes')||Object.entries(r.causes).find(([,x])=>x.key===s.ask);st.symptom(k?k[0]:null);st.focus([c.part]);st.look(c.view,{ms:900});mark([{part:c.part,kind:'good',name:'Look here'}])}
  else if(s.phase==='cause'){st.focus(null);const k=r.clues[r.causes[s.cause].key];if(s.cause==='tension'&&!calm)st.demo('trace','right');else{st.symptom(s.cause);st.look(k?.view||r.view,{ms:1100})}mark([])}
  else if(s.phase==='step'){const p=r.steps[s.stepId];
-  const turned=s.flip&&p.flip&&way==='right'&&!s.slip;st.demo(turned?r.causes[s.cause].steps[s.step-1]:s.stepId,s.slip?'wrong':way);st.look(p.find||p.view,{ms:newStep?1000:600});
+  const turned=s.flip&&p.flip&&way==='right'&&!s.slip;st.demo(s.stepId,s.slip||turned?'still':way);st.look(p.find||p.view,{ms:newStep?1000:600});
   if(s.slip){st.focus([p.part,s.slip]);mark([{part:s.slip,kind:'bad',name:nick(r,s.slip)},{part:p.part,kind:'good',name:nick(r,p.part),tap:true}])}
   else if(way==='wrong'&&r.parts[p.oops]){st.focus([p.oops,p.part]);mark([{part:p.oops,kind:'bad',name:nick(r,p.oops)},{part:p.part,kind:'good',name:nick(r,p.part)}])}
   else if(p.kind==='find'){st.focus(null);mark([{part:p.part,kind:'maybe',name:nick(r,p.part),tap:true},...Object.keys(p.not||{}).slice(0,small()?1:3).map(k=>({part:k,kind:'maybe',name:nick(r,k),tap:true}))].sort((a,b)=>a.part<b.part?-1:1))}

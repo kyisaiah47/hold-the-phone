@@ -1,5 +1,6 @@
 // Plain word matcher. Used when the AI is off, out of its daily allowance, or slow. Understands less, never guesses.
 import {repairs} from './repairs.js';
+import {NOT,UNSURE} from './brain.js';
 const has=(t,...w)=>w.some(x=>new RegExp(`\\b(${x})\\b`,'i').test(t));
 const seen={
  toilet:{spill:[/(over|into|out of|down) (the )?(top|tall tube|open tube|overflow|big pipe)|spill|overflowing/i,/(below|under) the (top|rim)|not (going|spilling) over|tube is dry/i],
@@ -12,14 +13,17 @@ const named={
  toilet:{overflow:/(big|fat|open|tall|middle|wide) (open )?(pipe|tube)|overflow/,hose:/hose|straw|(thin|skinny|small|little|bendy) (rubber )?tube/,screw:/screw|knob on top/,float:/float|cup|ball/,flapper:/flapper|\bflap\b|rubber (flap|plug|thing)/,chain:/chain/,lever:/(flush|metal) (lever|handle|arm)/,supply:/shut ?off|on the wall|by the floor|blue handle|valve (behind|below|under)/},
  cabinet:{side:/\bfront\b|(nearest|next to|closest to|by) the door/,depth:/\bback (screw|one)|at the back|rear|(furthest|away) from the door/,height:/height|round (one|screw)|(one|single|round) (screw )?on the plate/,mount:/into the (wood|cabinet)|through the plate|mounting|holds? the plate/,release:/lever|\btab\b|clip/,cup:/\bcup\b|(sunk|screws?) in(to)? the door/},
  sewing:{bobbinscrew:/(tiny|little|small)? ?screw/,bobbin:/bobbin(?! case screw)|small spool/,dial:/dial/,discs:/discs?/,wheel:/wheel/,needle:/needle/}};
+// A phrase counts only when nothing before or inside it turns it round, such as "the chain is not tight".
+const says=(re,t)=>{const x=t.match(re);if(!x)return false;const own=/^(not|no|missed|below|under)\b/.test(x[0])||/(don't|doesn't) move/.test(x[0]);return own||!NOT.test(t.slice(0,x.index).split(/[,.;]/).pop()+x[0])};
 export function match(text,state){
- const t=text.toLowerCase(),m={intent:'unclear',repair:null,clues:[],touching:null,next:null,lead:null};
+ const t=text.toLowerCase().replace(/’/g,"'"),unsure=UNSURE.test(t),m={intent:'unclear',repair:null,clues:[],touching:null,next:null,lead:null};
  const kinds={toilet:/toilet|flush|cistern/,cabinet:/cabinet|cupboard|kitchen door|hinge/,sewing:/sewing|bobbin|stitch|thread nest|machine.*thread/};
  for(const k in kinds)if(kinds[k].test(t)&&!(state.repair&&!/actually|instead|different/.test(t)))m.repair=k;
  const id=m.repair||state.repair;
- if(id&&!/^(why|how)\b/.test(t))for(const [k,[y,n]] of Object.entries(seen[id])){const v=n.test(t)?'no':y.test(t)?'yes':null;if(v&&(state.phase!=='step'))m.clues.push({id:k,value:v,quote:text})}
- if(state.phase==='step'){const p=repairs[state.repair].parts;for(const k in p)if(!['door','arm','water'].includes(k)&&t.includes(p[k].name)){m.touching=k;break}
-  const u=t.replace(/\b(not|isn't|instead of) (on )?the [^,.]*/g,''),fit=Object.entries(named[state.repair]).filter(([k,x])=>p[k]&&x.test(u));if(!m.touching&&fit.length===1&&!/\?|^(which|where|what|is)\b/.test(t))m.touching=fit[0][0]}
+ if(id&&!/^(why|how)\b/.test(t))for(const [k,[y,n]] of Object.entries(seen[id])){const v=unsure?null:says(n,t)?'no':says(y,t)?'yes':null;if(v&&(state.phase!=='step'))m.clues.push({id:k,value:v,quote:text})}
+ // "I'm not holding the hose" names no part, and neither does a guess.
+ if(state.phase==='step'&&!unsure){const u=t.replace(/(\b(not|never|instead of|isnt|dont|cant|havent)\b|n't\b)[^,.;]*/g,''),p=repairs[state.repair].parts;for(const k in p)if(!['door','arm','water'].includes(k)&&u.includes(p[k].name)){m.touching=k;break}
+  const fit=Object.entries(named[state.repair]).filter(([k,x])=>p[k]&&x.test(u));if(!m.touching&&fit.length===1&&!/\?|^(which|where|what|is)\b/.test(t))m.touching=fit[0][0]}
  if(m.repair)m.intent='describe';
  else if(has(t,'stop','wait','hold on','pause','hang on'))m.intent='stop';
  else if(has(t,'why'))m.intent='why';
@@ -31,6 +35,7 @@ export function match(text,state){
  else if(state.phase==='step'&&has(t,'worse','wrong way','wider','bigger'))m.intent='worse';
  else if(state.phase==='step'&&has(t,'the same','no change','no different','nothing changed'))m.intent='same';
  else if(has(t,'no','nope','not yet','still','didn\'t'))m.intent='no';
+ else if(unsure||NOT.test(t)&&!/^\W*(yes|yeah|yep)\b/.test(t))m.intent='unclear';
  else if(has(t,'yes','yeah','yep','it is','it did'))m.intent='yes';
  else if(has(t,'ok','okay','done','sure'))m.intent='done';
  return m;

@@ -13,7 +13,7 @@ const steps={
  'high-find':'whole','high-match':'whole','high-turn':'top','high-check':'whole',
  'hose-find':'tube','hose-clip':'tube','hose-check':'tube','water-off':'supply',
  'chain-find':'tube','chain-slack':'chain','chain-check':'chain',drain:'whole',
- 'seat-size':'seat','seat-clean':'seat','flap-hook':'seat','flap-check':'whole'
+ 'seat-size':'seat','seat-clean':'seat','flap-hook':'seat','flap-mark':'whole','flap-shut':'supply','flap-check':'whole'
 }
 export function build(ctx){
  const {T,scene,part,group,mesh,mat,box,cyl,tor,lathe,rod,path,bend,shadow,texture,v,mix,tween,clamp}=ctx
@@ -281,6 +281,7 @@ export function build(ctx){
    return obj
  }
  waterPlane(true);waterPlane(false)
+ const pencil=rod(water,dark,1.7,[78,180,-67],[150,180,-67])
  const current=mat(0x16aef6,.17,.15,{transparent:true,opacity:.72,depthWrite:false,side:T.DoubleSide})
  const froth=mat(0xd2faff,.19,0,{transparent:true,opacity:.84,depthWrite:false})
  const curtain=group(water,45,0,-36)
@@ -363,25 +364,20 @@ export function build(ctx){
    switch(id){
     case 'high-find':
       s.level=208;s.feed=1
-      if(bad){s.closed=a;s.feed=1-a}
-      else s.lift=19*peak
-      break
+      break // nothing moves while they are only finding it
     case 'high-match':s.level=208;s.feed=1;break
     case 'high-turn':{
-      const u=a*7
-      s.turn=(bad?-1:1)*(Math.floor(u)+tween(u%1,.12,.85))/7
-      s.level=mix(206,bad?211:180,tween(t,.74,2.98))
+      const u=tween(t,.22,2.9)*4
+      s.turn=(bad?-1:1)*(Math.floor(u)+tween(u%1,.08,.92))/4
+      s.level=mix(206,bad?211:180,tween(t,.74,3.1))
       s.feed=bad?1:1-b
       break
     }
     case 'high-check':flush(s,t,bad?210:180);break
     case 'hose-find':
-      s.tipY=134+(bad?0:69*a)
-      if(bad)s.rock=.105*Math.sin(t*5)*peak
-      else s.wiggle=14*Math.sin(t*8)*peak
-      break
+      s.tipY=134;break
     case 'hose-clip':
-      s.tipY=146+(bad?-40:70)*a+(bad?0:15*peak)
+      s.tipY=134+(bad?-28:82)*a+(bad?0:15*peak)
       s.level-=bad?31*c:0
       break
     case 'hose-check':
@@ -393,8 +389,6 @@ export function build(ctx){
       s.level=96+65*(bad?b:.25*a);break
     case 'chain-find':
       s.slack=0;s.angle=.24;s.trickle=1
-      if(bad){s.wiggle=19*a;s.tipY+=18*a}
-      else{s.grab=15*a;s.swing=peak*Math.sin(6*t)}
       break
     case 'chain-slack':
       s.slack=bad?.47*(1-a):a
@@ -418,9 +412,12 @@ export function build(ctx){
     case 'flap-hook':
       s.closed=1;s.level=bad?4+24*c:4;s.angle=1.03*(1-c)+(bad?.23*c:0)
       s.detached=1-b;s.off=bad?1:1-a;s.warp=bad?.33*b:0;s.trickle=bad?.81*c:0;break
+    case 'flap-mark':
+      s.closed=1-a;s.level=4+(bad?110:176)*tween(t,.4,2.5)
+      s.feed=tween(t,.29,.83)-(bad?0:tween(t,2.28,2.65));break
+    case 'flap-shut':s.closed=bad?-.62*a:a;s.level=180;break
     case 'flap-check':
-      s.closed=1-a;s.level=4+176*tween(t,.52,2.58)-(bad?46*tween(t,2.56,3.6):0)
-      s.feed=tween(t,.29,.83)-tween(t,2.28,2.65)
+      s.closed=1;s.level=180-(bad?46*tween(t,.6,3.4):0)
       if(bad){s.angle=.11;s.warp=.19;s.trickle=.63}
       break
    }
@@ -461,9 +458,9 @@ export function build(ctx){
    ctx.parts.get('chain').offset.copy(mid)
  }
  function apply(s,t,id,bad){
-   screw.position.y=242+s.lift-4*s.turn
-   screw.rotation.y=-s.turn*PI*1.65
-   float.position.y=clamp(s.level-34-6*s.turn,53,166)
+   screw.position.y=242+s.lift+4*s.turn
+   screw.rotation.y=s.turn*PI*8 // four full turns, anticlockwise from above when right
+   float.position.y=clamp(s.level-34-3*s.turn,53,166)
    follower.scale.y=Math.max(.1,131+s.lift-float.position.y-18)
    follower.position.y=float.position.y+18+follower.scale.y/2
    handle.rotation.z=-s.closed*PI*1.45
@@ -484,6 +481,7 @@ export function build(ctx){
    tabs[1].rotation.z=-s.off*.56
    tabs[1].position.set(22+10*s.off,16*s.off,0)
    tabs[0].position.y=id==='flap-hook'?s.detached*9:0
+   pencil.visible=id==='flap-check'||id==='flap-shut'||id==='flap-mark'&&t>2.7
    ctx.parts.get('ears').offset.copy(tabs[1].position)
    for(let i=0;i<2;i++){
      const from=tabs[i].position,to=v(i?18:-18,0,24)
@@ -503,6 +501,7 @@ export function build(ctx){
    cloth.rotation.y=a
    rigChain(s,t)
    fluid(s,t)
+   if(/^flap-(mark|check)$/.test(id))ctx.parts.get('water').offset.set(114,180,-67) // point at the pencil line
  }
  let kind='rest',id,mode,base=healthy(),live=healthy(),control,previous,committed
  function start(k,key,m){

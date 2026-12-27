@@ -2,12 +2,13 @@
 import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync,unlinkSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {repairs,stops} from './public/shared/repairs.js';
+import {notNow} from './public/shared/brain.js';
 import {key,speak} from './server/voice.js';
 const L=new Set(),add=t=>t&&L.add(t);
 for(const r of Object.values(repairs)){add(r.open);add(r.openAsk);
  for(const c of Object.values(r.clues))[c.ask,c.why,c.tell].forEach(add);for(const c of Object.values(r.causes)){add(c.because);add(c.also)}
- for(const p of Object.values(r.parts))add(`That's the ${p.name}. Leave it alone for now.`);
- for(const s of Object.values(r.steps)){[s.say,s.ask,s.why,s.wrong,s.hold,s.flip,s.worse,s.last,s.whichAsk].forEach(add);Object.values(s.not||{}).forEach(add)}}
+ for(const p of Object.values(r.parts))add(notNow(p.name));
+ for(const s of Object.values(r.steps)){[s.say,s.ask,s.why,s.wrong,s.hold,s.give,s.flip,s.worse,s.last,s.whichAsk].forEach(add);Object.values(s.not||{}).forEach(add)}}
 stops.forEach(s=>add(s[1]));
 for(const f of ['public/shared/brain.js','server/index.js','server/room.js'])for(const m of readFileSync(f,'utf8').matchAll(/"([A-Z][^"\n]{6,}[.?!])"|'([A-Z][^'\n]{6,}[.?!])'/g))add(m[1]||m[2]);
 const lines=[...L];writeFileSync('server/lines.json',JSON.stringify(lines,null,1));console.log(lines.length,'lines',lines.join(' ').length,'letters');

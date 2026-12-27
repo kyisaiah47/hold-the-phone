@@ -10,7 +10,7 @@ const views={
 const steps={
  'loose-find':'mount','loose-tighten':'mount',
  'height-find':'mount','height-turn':'mount',
- 'depth-find':'arm','depth-turn':'arm',
+ 'depth-find':'arm','depth-match':'arm','depth-turn':'arm',
  'side-find':'arm','side-turn':'arm','door-check':'whole','height-check':'whole'
 }
 export function build(ctx){
@@ -272,14 +272,14 @@ export function build(ctx){
    const side=tag('side',screw(arm,7,0,15.92,5.7,true),6,[0,0,3.2])
    stud(arm,zinc,6.87,15.09,15.96,7,0)
    lip(arm,rim,6.47,.32,7,0,15.97)
-   const depth=tag('depth',screw(arm,43,0,16.51,5.62,true),6,[0,0,3.2])
+   const depth=tag('depth',screw(arm,43,0,16.51,5.62,true),11,[0,0,3.2])
    stud(depth,zinc,7.51,-1.33,-.07,.67,0)
    lip(depth,rim,7.11,.23,.67,0,-.04)
-   const spiral=Array.from({length:36},(_,i)=>{
-     const a=i*.15,r=5.85+i*.042
-     return [.67+Math.cos(a)*r,Math.sin(a)*r,.02]
+   const spiral=Array.from({length:80},(_,i)=>{
+     const a=i*.15,r=6.3+i*.05
+     return [Math.cos(a)*r,Math.sin(a)*r,.9]
    })
-   path(depth,shadowSteel,.22,spiral,36,6)
+   path(depth,dark,.6,spiral,120,8) // the snail the caller is asked to look for
    const release=tag('release',group(arm,57,0,7),6,[10,0,4])
    rod(release,zinc,2.2,[0,-8,1],[0,8,1])
    box(release,navy,14,12,3,1,6,0,1).rotation.y=-.18
@@ -449,14 +449,8 @@ export function build(ctx){
    if(action==='find'){
      const target=bad?({height:'depth',depth:'side',side:'depth',loose:'side'})[cause]:cause
      const select=tween(t,.03,.52)
-     const bump=turn(t,.66,1.33)-.57*turn(t,1.76,2.43)
      s.tip=target;s.press=select-tween(t,2.12,2.88)
-     s.glow=select*(.42+.53*bump+.09*Math.sin(t*4))
-     if(target==='loose'){
-       s.lift=1.64*(tween(t,.36,1.25)-tween(t,1.38,2.31))
-       s.rock=.18+.7*s.lift
-       s.top-=bump
-     }else s[target]+=.67*bump
+     s.glow=select*(.5+.12*Math.sin(t*4)) // touch only, nothing turns while they are finding it
    }
    if(action==='tighten'){
      const a=turn(t,.27,1.29),b=turn(t,1.96,3.08)
