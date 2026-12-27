@@ -1,0 +1,137 @@
+// Three checked repairs. Every step names its source. Code, not the AI, decides which step may be spoken.
+// clue.expect lives on each cause: a caller's answer that contradicts it rules that cause out.
+export const sources={
+ K1:['Kohler: toilet constantly running','https://assist.kohler.com/en/toilets-and-seats/Toilet-Constantly-Leaking-or-Running'],
+ K2:['Kohler: refill hose position','https://assist.kohler.com/en/toilets-and-seats/Tank-Leak-Fill-Valve-Hose-Position'],
+ K3:['Kohler: water level screw (PDF)','https://techcomm.kohler.com/techcomm/pdf/114834-2.pdf#page=5'],
+ Y1:['Korky: running toilet','https://www.korky.com/toilet-repair-help/running-toilet'],
+ Y2:['Korky: replace a flapper','https://www.korky.com/toilet-repair-help/how-to-replace-toilet-flapper'],
+ Y3:['Korky: which flapper size','https://www.korky.com/toilet-repair-help/what-size-flapper-do-i-need?retailer=ace'],
+ B1:['Blum: hinge adjustment (PDF)','https://d2.blum.com/services/BEC003/cliptop_ma_dok_bus_%24sen-us_%24aof_%24v1.pdf#page=1'],
+ Q1:['CliqStudios: adjust cabinet doors','https://www.cliqstudios.com/adjust-cabinet-doors-drawers/'],
+ H1:['Hawthorne: hinge adjustment (PDF)','https://www.hawthornekitchenskingston.com/wp-content/uploads/2020/05/hinge-adjustment-instructions.pdf#page=1'],
+ D1:['Diamond: adjusting cabinet hinges','https://www.midcontinentcabinetry.com/global/get-started-personalization/east/get-started/love-your-space/adjustments'],
+ S1:['Singer: machine questions','https://euhelp.singer.com/en-US/singer-machine-faqs-594705'],
+ S2:['Singer: troubleshooting guide','https://www.singer.com/en-ca/pages/singer-machine-faqs-helpful-tips-and-troubleshooting-guide'],
+ S3:['Singer: threading the machine','https://help.singer.com/en-US/how-do-i-thread-my-emerald-onyx-or-e10e20-415877'],
+ S4:['Singer: top drop-in bobbin','https://euhelp.singer.com/en-US/inserting-a-top-drop-in-bobbin-598455'],
+ S5:['Singer: heavy duty tips','https://ukhelp.singer.com/en-US/singer-heavy-duty-6800c-troubleshooting-tips-581086'],
+ R1:['Brother: E6 jam','https://help.brother-usa.com/app/answers/detail/a_id/54048?R3ModelID=CS8060']
+};
+export const repairs={
+toilet:{
+ name:'Running toilet',line:"It won't stop filling",trap:'“I have already replaced the flapper twice.” It still runs.',
+ trapUrl:'https://www.reddit.com/r/howto/comments/1xibh3p/i_replaced_the_flapper_on_my_toilet_twice_and_it/',
+ open:'Take the lid off and lay it somewhere flat.',view:'whole',
+ parts:{
+  overflow:{name:'tall open tube',heard:'overflow tube, the big pipe standing up in the middle, open pipe'},
+  hose:{name:'thin refill hose',heard:'little bendy straw, small rubber hose, skinny tube going into the big tube'},
+  fillvalve:{name:'fill valve',heard:'the tall column on the left where the water comes in'},
+  screw:{name:'water level screw',heard:'small screw or knob on top of the tall column on the left'},
+  float:{name:'float',heard:'the cup or ball that rides up with the water'},
+  flapper:{name:'flapper',heard:'rubber flap, plug, red rubber thing at the bottom'},
+  seat:{name:'opening under the flapper',heard:'ring, hole, drain at the bottom'},
+  chain:{name:'chain',heard:'little metal chain from the handle to the flap'},
+  lever:{name:'flush lever',heard:'handle, arm the chain hangs from'},
+  supply:{name:'shutoff handle',heard:'tap or valve on the wall behind or below the toilet, oval knob, blue handle by the floor'},
+  ears:{name:'flap ears',heard:'the two rubber ears or hooks on the flap'},water:{name:'water line',heard:'water level'}},
+ clues:{
+  spill:{ask:'Look at the tall open tube in the middle. Is water going over the top of it?',yes:'Water goes over the top of the tall tube',no:'Tall tube is dry on top',hint:'yes if water pours, trickles or spills into the top of the tall overflow tube, or the level is at its rim; no if the level sits below the top of it',view:'tube',part:'overflow'},
+  dip:{ask:'Find the thin hose. Is its end pushed down inside the tube, below the water line?',yes:'Hose end sits under water',no:'Hose end is up in the air',hint:'yes if the small refill hose is stuffed down the tube or its tip is under water; no if it is clipped at the top or ends in air',view:'tube',part:'hose'},
+  taut:{ask:'Now the little chain. With the flap down, is it pulled tight or caught under the flap?',yes:'Chain is tight or caught',no:'Chain hangs a little loose',hint:'yes if the chain is tight, short, trapped or holding the flap open; no if it hangs loose or has slack',view:'chain',part:'chain'}},
+ causes:{
+  high:{name:'Water set too high',expect:{spill:'yes'},key:'spill',because:'Water over the top of the tall tube means the tank is filling past its limit. The flapper is not the problem.',
+   steps:['high-find','high-turn','high-check']},
+  hose:{name:'Refill hose too deep',expect:{spill:'no',dip:'yes'},key:'dip',because:'A hose end under water can suck the tank down like a straw, so it keeps refilling.',
+   steps:['hose-find','hose-clip','hose-check']},
+  chain:{name:'Chain too tight',expect:{spill:'no',dip:'no',taut:'yes'},key:'taut',because:'A tight chain holds the flap open a crack, so water never stops slipping out.',
+   steps:['water-off','chain-find','chain-slack','chain-check']},
+  flapper:{name:'Flapper not sealing',expect:{spill:'no',dip:'no',taut:'no'},key:'taut',because:'The tube, hose and chain are all fine, so water is most likely slipping under the rubber flap.',
+   steps:['water-off','drain','seat-clean','seat-size','flap-hook','flap-check']}},
+ steps:{
+  'high-find':{kind:'find',part:'screw',find:'whole',view:'screw',say:'Find the small screw on top of the tall column on the left. Touch it, but do not turn it yet.',ask:'What are you touching?',why:'That screw sets how high the water stops.',ok:'the small screw on top of the fill valve column',not:{supply:'The handle by the wall only shuts the water off. It never changes the level.',flapper:'The flapper lets water out. The level is set at the top, on the left.',overflow:'That tube is only the safety drain. Nothing on it adjusts.'},src:['K3']},
+  'high-turn':{kind:'do',part:'screw',view:'screw',say:'Turn that screw half a turn clockwise.',ask:'Tell me when it has turned.',why:'On the Kohler valve we checked, clockwise lowers the water. If yours goes up instead, go the other way.',ok:'screw turned clockwise',not:{},wrong:'Anticlockwise lets the water climb and spill again.',src:['K3']},
+  'high-check':{kind:'check',part:'overflow',view:'tube',say:'Flush once and let it fill up.',ask:'Does the water stop below the top of the tall tube now?',why:'If it stops below the top, nothing spills and the filling can end.',ok:'water stops below the rim and it goes quiet',wrong:'Still spilling? It needs another half turn.',again:'high-turn',src:['K1']},
+  'hose-find':{kind:'find',part:'hose',find:'whole',view:'tube',say:'Take hold of the thin bendy hose that drops into the tall tube.',ask:'What have you got in your hand?',why:'The thin hose moves. The thick tube is fixed to the tank and can snap.',ok:'the thin flexible hose',not:{overflow:'That is the thick tube. It is fixed to the tank, so let go of it. You want the thin hose at its top.',chain:'That is the chain. The hose is the thin bendy tube above it.'},src:['K2']},
+  'hose-clip':{kind:'do',part:'hose',view:'tube',say:'Lift the end out of the water and clip it to the rim of the tall tube, so it points down from above.',ask:'Tell me when it is clipped.',why:'With air under the end, it cannot suck water back out.',ok:'hose clipped at the rim with its end in the air',not:{},wrong:'Pushing it further down keeps the straw going.',src:['K2']},
+  'hose-check':{kind:'check',part:'water',view:'whole',say:'Let the tank fill right up, then listen.',ask:'Has it gone quiet?',why:'A quiet full tank means nothing is pulling the water down.',ok:'quiet, no refilling',wrong:'If it still refills, water is leaving another way.',src:['K2','Y1']},
+  'water-off':{kind:'do',part:'supply',view:'supply',say:'Turn the oval handle on the wall below the tank clockwise until it stops.',ask:'Has the filling stopped?',why:'With the water off, you can work inside without it refilling on you. If it will not close, we stop.',ok:'supply closed',not:{screw:'That small screw sets the level. The one you want is outside the tank, on the wall below.'},wrong:'Anticlockwise opens it further.',src:['Y2']},
+  'chain-find':{kind:'find',part:'chain',find:'whole',view:'chain',say:'Pinch the metal chain near the top, where it clips to the flush lever.',ask:'What are you holding?',why:'The clip is how the chain gets longer or shorter.',ok:'the metal chain by the lever',not:{hose:'That is the refill hose. The chain is metal and goes down to the rubber flap.'},src:['Y1']},
+  'chain-slack':{kind:'do',part:'chain',view:'chain',say:'Move the clip so the chain hangs with one or two loose links while the flap lies flat.',ask:'Does the flap lie flat now?',why:'Too tight holds the flap open. Too loose gets caught underneath.',ok:'one or two links of slack and flap flat',not:{},wrong:'A tight chain leaves a crack open under the flap.',src:['Y1']},
+  'chain-check':{kind:'check',part:'flapper',view:'chain',say:'Turn the water back on, flush once, and watch the flap drop.',ask:'Did it drop flat, and has the filling stopped?',why:'The flap has to land flat for the tank to hold water.',ok:'flap dropped flat, tank quiet',wrong:'If a link is trapped under the flap, free it and shorten the chain.',again:'chain-slack',src:['Y1','Y2']},
+  drain:{kind:'do',part:'lever',view:'whole',say:'Hold the flush lever down until the tank is empty.',ask:'Is it empty?',why:'You need to see and dry the seat under the flap.',ok:'tank empty',not:{},wrong:'A quick tap leaves half the water in.',src:['Y2']},
+  'seat-clean':{kind:'do',part:'seat',view:'seat',say:'Lift the rubber flap and wipe the ring underneath it, all the way round.',ask:'Does the ring feel smooth?',why:'Grit on the ring lets water through, even under a new flap.',ok:'ring wiped and smooth',not:{flapper:'That is the flap itself. Wipe the ring it lands on, underneath.'},wrong:'Wiping the top of the flap leaves the grit on the ring. If the ring is cracked, stop here.',src:['Y1']},
+  'seat-size':{kind:'check',part:'seat',view:'seat',say:'Measure across that opening, not the rubber. Two inches takes a two inch flap, three takes a three inch flap.',ask:'Does your flap match the opening?',why:'The two sizes look alike in the shop, and the wrong one never seals.',ok:'flap size matches the opening',wrong:'Get the matching size first. Leave the water off until then.',hold:'You need the matching flapper first. Leave the water off, or turn it back on and use the toilet as normal until you have it.',src:['Y3']},
+  'flap-hook':{kind:'do',part:'ears',view:'seat',say:'Hook both rubber ears onto the pegs on the tube, then clip the chain on with one or two loose links.',ask:'Are both ears on?',why:'With one ear off, the flap lands crooked and leaks.',ok:'both ears hooked, chain clipped',not:{},wrong:'One ear off twists the flap.',src:['Y2','Y1']},
+  'flap-check':{kind:'check',part:'water',view:'whole',say:'Turn the water on, let it fill, and draw a pencil line at the water. Come back in twenty five minutes.',ask:'Is the water still at the line?',why:'If the water holds at the line, the seal is good.',ok:'level holds at the pencil line',wrong:'If it dropped, the leak is in the flush valve itself, and that needs a guide for your model.',src:['Y1']}}},
+cabinet:{
+ name:'Crooked cabinet door',line:'It rubs, gapes or hangs low',trap:"“I've tried screwing and unscrewing every screw I see.”",
+ trapUrl:'https://www.reddit.com/r/HomeMaintenance/comments/1iuhn42',
+ open:'Open the door so you can see both hinges, and keep a hand under it.',view:'whole',
+ parts:{
+  side:{name:'side screw',heard:'the front screw, the one nearest the door, nearest me with the door open'},
+  depth:{name:'in and out screw',heard:'the back screw on the arm, furthest from the door, spiral screw at the rear'},
+  height:{name:'height screw',heard:'the screw on the plate fixed to the cabinet, up and down screw'},
+  mount:{name:'mounting screws',heard:'the two screws that go into the cabinet wood, through the plate'},
+  release:{name:'release lever',heard:'little lever, tab or clip at the back end of the arm'},
+  cup:{name:'hinge cup',heard:'round metal part sunk into the door, two screws in the door'},
+  arm:{name:'hinge arm',heard:'the long metal arm'},door:{name:'door',heard:'door, panel'}},
+ clues:{
+  wobble:{ask:'Lift the edge of the door gently. Does a hinge move on the cabinet?',yes:'Hinge moves on the cabinet',no:'Hinges are firm',hint:'yes if the hinge or plate is loose, wobbly or shifts on the wood; no if solid',view:'mount',part:'mount'},
+  lower:{ask:'Does the whole door sit higher or lower than the one next to it?',yes:'Whole door sits too high or low',no:'Door is at the right height',hint:'yes if the whole door is too high or too low or drags along the bottom or top edge; no if it lines up',view:'whole',part:'door'},
+  sticks:{ask:'Close it. Does the door stand away from the cabinet, or press hard against it, on the hinge side?',yes:'Door stands out or binds at the hinge',no:'Door sits flush',hint:'yes if the door sticks out, is not flush, stands proud, or binds against the cabinet on the hinge side; no if flush',view:'edge',part:'door'},
+  taper:{ask:'Look at the gap down the side. Is it wider at one end than the other?',yes:'Gap is wider at one end',no:'Gap is even',hint:'yes if the gap is uneven, slanted, crooked, tilted, wider at top or bottom, or it rubs the next door at one corner; no if the gap is even',view:'whole',part:'door'}},
+ causes:{
+  loose:{name:'Hinge has come loose',expect:{wobble:'yes'},key:'wobble',because:'A hinge that moves on the wood will undo any other adjustment, so that comes first.',steps:['loose-find','loose-tighten','door-check']},
+  height:{name:'Door hangs too high or low',expect:{wobble:'no',lower:'yes',taper:'no'},key:'lower',because:'The hinges are firm and the whole door is off by the same amount, so only its height needs to move.',steps:['height-find','height-turn','door-check']},
+  depth:{name:'Door is too far in or out',expect:{wobble:'no',lower:'no',sticks:'yes',taper:'no'},key:'sticks',because:'Height and gap are fine. The door only needs to move toward the cabinet or away from it.',steps:['depth-find','depth-turn','door-check']},
+  side:{name:'Door leans sideways',expect:{wobble:'no',lower:'no',sticks:'no',taper:'yes'},key:'taper',because:'A gap that is wider at one end means the door leans. One hinge has to move it sideways.',steps:['side-find','side-turn','door-check']}},
+ steps:{
+  'loose-find':{kind:'find',part:'mount',view:'mount',say:'Find the plate fixed to the cabinet, and the two screws that hold it to the wood. Touch one of them.',ask:'Where is the screw you are touching?',why:'These hold the hinge up. The others only move the door.',ok:'screw through the plate into the cabinet',not:{side:'That one is on the arm and moves the door sideways. Go back to the plate on the cabinet.',depth:'That one moves the door in and out. You want the plate, on the cabinet itself.',cup:'Those are in the door. The loose ones are on the cabinet.'},src:['D1']},
+  'loose-tighten':{kind:'do',part:'mount',view:'mount',say:'Hold the door up and tighten both screws clockwise, by hand, until they are snug.',ask:'Are they snug?',why:'Snug is enough. If one keeps spinning, the hole is worn and we stop.',ok:'both snug',not:{},wrong:'Keep forcing it and you strip the wood.',src:['D1','Q1']},
+  'height-find':{kind:'find',part:'height',view:'mount',say:'Find the round height screw on the plate that is fixed to the cabinet. Touch it.',ask:'Which one are you on, the plate or the arm?',why:'Height lives on the plate. The two screws on the arm do other jobs.',ok:'the screw on the mounting plate',not:{side:'That is on the arm. It moves the door sideways. Move across to the plate on the cabinet.',depth:'That is the back screw on the arm. Height is on the plate under it.',mount:'That one holds the plate to the wood. If your plate has no round height screw, stop here and find your hinge sheet.',release:'Careful, that lever lets the door come off. Take your hand away from it.'},src:['H1']},
+  'height-turn':{kind:'do',part:'height',view:'mount',say:'Keep a hand under the door. Turn the height screw a quarter turn, then do the same on the other hinge.',ask:'Have you done both?',why:'Both hinges must move together, or the door leans.',ok:'both hinges turned a quarter',not:{},wrong:'One hinge alone tilts the door.',src:['H1']},
+  'depth-find':{kind:'find',part:'depth',view:'arm',say:'Look at the hinge arm. Find the screw at the back, furthest from the door. Touch it.',ask:'Is it the front one or the back one?',why:'The back one moves the door in and out. The front one looks the same and moves it sideways.',ok:'the rear screw on the arm, furthest from the door',not:{side:'That is the front one. It moves the door sideways. Slide back along the arm to the next screw.',release:'Careful, that lever lets the door come off. The screw is just in front of it.',height:'That one is on the plate and sets height. Look on the arm.'},src:['B1','Q1']},
+  'depth-turn':{kind:'do',part:'depth',view:'arm',say:'Turn it a quarter turn and close the door to look.',ask:'Did the door move the way you want?',why:'The direction differs by hinge, so look after each quarter turn. If it got worse, go back the other way.',ok:'door moved closer to flush',not:{},wrong:'Big turns push the door past flush and it binds.',src:['H1','D1']},
+  'side-find':{kind:'find',part:'side',view:'arm',say:'Look at the hinge arm. Find the front screw, the one nearest the door. Touch it.',ask:'Is it the front one or the back one?',why:'The front one moves the door sideways. The back one looks the same and moves it in and out.',ok:'the front screw on the arm, nearest the door',not:{depth:'That is the back one. It moves the door in and out. Slide forward along the arm, toward the door.',release:'Careful, that lever lets the door come off. Move to the other end of the arm.',height:'That one is on the plate and sets height. Look on the arm, nearest the door.',mount:'That one holds the hinge to the wood. Leave it tight.',cup:'Those hold the hinge to the door. The one you want is on the arm.'},src:['Q1','B1']},
+  'side-turn':{kind:'do',part:'side',view:'arm',say:'Turn it a quarter turn and close the door to look at the gap.',ask:'Is the gap getting more even?',why:'The direction differs by hinge, so look after each quarter turn. If the gap got worse, go back the other way.',ok:'gap more even',not:{},wrong:'Turning the back screw instead makes the door stick out.',src:['Q1','D1']},
+  'door-check':{kind:'check',part:'door',view:'whole',say:'Close the door gently and look along it.',ask:'Is it straight, and does it close without rubbing?',why:'If it is straight and clear, stop there. More turning only spoils it.',ok:'straight and clear',wrong:'If it will not line up within the travel of the screws, it is a job for the cabinet maker.',src:['D1','Q1']}}},
+sewing:{
+ name:'Thread nest under the fabric',line:'A tangle on the underside',trap:'“I’ve tried adjusting the bobbin tension.” The mess is below, but the cause is usually above.',
+ trapUrl:'https://www.reddit.com/r/SewingForBeginners/comments/1jrr02h',
+ open:'First, switch the machine off and unplug it.',openAsk:'Is it unplugged?',view:'whole',
+ parts:{
+  foot:{name:'presser foot',heard:'the metal foot that presses the fabric, foot lever'},
+  thread:{name:'top thread',heard:'thread from the spool on top, upper thread'},
+  discs:{name:'tension discs',heard:'slot on the right of the front, two discs the thread goes between, behind the dial'},
+  dial:{name:'tension dial',heard:'numbered dial or wheel on the front or top'},
+  lever:{name:'take-up lever',heard:'metal arm or hook that goes up and down in the left slot'},
+  wheel:{name:'hand wheel',heard:'big wheel on the right side'},
+  bobbin:{name:'bobbin',heard:'small spool under the plate, bottom thread'},
+  bobbinscrew:{name:'bobbin case screw',heard:'tiny screw on the bobbin case'},
+  needle:{name:'needle',heard:'needle'}},
+ clues:{
+  under:{ask:'Turn the fabric over. Are the loops on the underside?',yes:'Loops are underneath',no:'Loops are on top',hint:'yes if the nest, loops, bird nest or tangle is below or on the back or by the bobbin; no if the loops show on the top side',view:'under',part:'thread'},
+  drag:{ask:'Put the foot down and pull the top thread gently near the needle. Does it pull back?',yes:'Top thread pulls back',no:'Top thread slides freely',hint:'yes if the upper thread feels tight, resists or bends the needle with the foot down; no if it slides, is loose or has no resistance',view:'discs',part:'discs'},
+  lever:{ask:'Look in the left slot for the metal arm that goes up and down. Is the thread through its eye?',yes:'Thread goes through the arm',no:'Thread missed the arm',hint:'yes if the thread passes through the take-up lever; no if it missed or slipped out of it',view:'lever',part:'lever'}},
+ causes:{
+  tension:{name:'Top thread missed the discs',expect:{under:'yes',drag:'no'},key:'drag',because:'The mess is underneath, but the top thread is loose. Nothing holds it back, so it piles up below. Leave the bobbin alone.',steps:['foot-up','rethread','pull-test','sew-test']},
+  takeup:{name:'Top thread missed the arm',expect:{under:'yes',drag:'yes',lever:'no'},key:'lever',because:'The arm lifts the slack out of every stitch. The thread is not in it, so the slack has nowhere to go but down.',steps:['wheel-up','lever-thread','sew-test']},
+  bobbin:{name:'Bobbin in the wrong way',expect:{drag:'yes',lever:'yes'},key:null,because:'The top thread checks out, so the next thing to look at is how the bobbin sits.',steps:['bobbin-find','bobbin-turn','bobbin-slot','sew-test']}},
+ steps:{
+  'foot-up':{kind:'do',part:'foot',view:'foot',say:'Lift the presser foot. Then pull the top thread all the way out.',ask:'Is the foot up?',why:'With the foot down the discs are shut, and the thread rides over them instead of between them.',ok:'foot up and thread out',not:{},wrong:'Rethread with the foot down and you get the same nest again.',src:['S2','S5']},
+  rethread:{kind:'do',part:'discs',view:'discs',say:'Bring the thread down the right slot, round the bottom, and up the left slot.',ask:'Is it round and up the left side?',why:'Going down the right slot is what drops the thread between the discs. Your own machine’s arrows win if they differ.',ok:'thread down the right slot and up the left',not:{dial:'That is the dial. It only sets how hard the discs squeeze. The thread has to go down the slot first.'},wrong:'Lying across the front, the thread never gets between the discs.',src:['S3','S2']},
+  'pull-test':{kind:'check',part:'discs',view:'discs',say:'Put the foot down again and pull the thread gently.',ask:'Does it pull back now?',why:'That pull is the proof that the thread is between the discs. Check it before you thread the needle.',ok:'thread resists with the foot down',wrong:'Still loose? Lift the foot and thread it again.',again:'foot-up',src:['S1']},
+  'wheel-up':{kind:'do',part:'wheel',view:'lever',say:'Turn the big wheel toward you until the metal arm in the left slot is at its highest.',ask:'Can you see the arm?',why:'The arm hides inside the machine when it is low. That is how it gets missed.',ok:'arm visible at the top',not:{dial:'That is the tension dial. The wheel is the big one on the right side.'},wrong:'Turned halfway, the arm stays hidden.',src:['S3']},
+  'lever-thread':{kind:'do',part:'lever',view:'lever',say:'Lift the foot, slide the thread into the arm from the right, then bring it straight down.',ask:'Is it through the arm?',why:'Every stitch, this arm pulls the slack back up.',ok:'thread through the take-up lever',not:{needle:'That is the needle, which comes last. The arm is above it, in the slot.'},wrong:'Beside the arm is not through it.',src:['S3']},
+  'bobbin-find':{kind:'find',part:'bobbin',view:'bobbin',say:'Raise the needle and open the cover in front of it. Lift out the small spool of thread.',ask:'What did you take out?',why:'We only change which way the spool sits.',ok:'the bobbin, the small spool',not:{bobbinscrew:'Leave that tiny screw alone. It is set at the factory. You want the little spool itself.'},src:['S4','S2']},
+  'bobbin-turn':{kind:'do',part:'bobbin',view:'bobbin',say:'Drop it back in so that it turns anticlockwise when you pull the thread.',ask:'Does it turn anticlockwise?',why:'That is for a drop-in bobbin like this one. If yours goes in from the front, stop, because it runs the other way.',ok:'bobbin turns anticlockwise',not:{},wrong:'Clockwise means it is in upside down.',src:['S4']},
+  'bobbin-slot':{kind:'do',part:'bobbin',view:'bobbin',say:'Pull the thread into the slot and round to the left, then leave the tail under the foot.',ask:'Has it slipped into the slot?',why:'The slot is what gives the bottom thread its pull.',ok:'thread in slot, tail under the foot',not:{},wrong:'Outside the slot it runs loose.',src:['S4']},
+  'sew-test':{kind:'check',part:'thread',view:'under',say:'Finish threading, plug it in, lower the foot on some scrap, and sew a short line. Then look underneath.',ask:'Is the underside clean?',why:'Two flat lines of stitches mean both threads are holding.',ok:'clean stitches underneath',wrong:'If the nest comes back, the next step is the guide for your exact model.',src:['S5']}}}
+};
+export const stops=[
+ [/\b(smell(s|ing)? (of )?gas|gas leak)\b/i,'Stop now. Leave the house and call your gas company from outside. I cannot help with gas.'],
+ [/\b(spark|sparks|sparking|electric shock|shocked me|burning smell|smoke|smoking|outlet|socket|wiring|fuse box|breaker)\b/i,'Stop and step away. I do not guide anything with mains electricity. Please call an electrician.'],
+ [/\b(crack(ed)? (in )?(the )?(tank|bowl|porcelain)|tank is cracked|sewage|flooding)\b/i,'Stop there. Shut the water off at the wall if you can reach it safely, and call a plumber. That is past what I can guide.'],
+ [/\b(bleeding|cut myself|hurt myself|in my eye)\b/i,'Stop the repair and look after yourself first. If it is serious, call for medical help.']
+];

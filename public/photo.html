@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffd81f">
+<meta name="robots" content="noindex">
+<title>Circle a part · Hold the Phone</title>
+<link href="/look.css" rel="stylesheet">
+<body class="page photo">
+<header id="top"><a href="/" id="mark-home">Hold the Phone</a><a class="plain" href="/">Back to repairs</a></header>
+<main>
+<section id="intro">
+<h1>Circle a part</h1>
+<p>Take a picture and circle a part to show someone what you mean.</p>
+<div class="acts"><button id="start" class="big">Start camera</button><button id="choose" class="ghost">Use a photo</button></div>
+<input type="file" accept="image/*" hidden>
+<p id="note" role="status">Pictures stay on this device.</p>
+</section>
+<section id="preview" hidden>
+<div id="frame"><video muted playsinline autoplay></video><canvas hidden></canvas><svg aria-hidden="true"><path stroke="white" stroke-width="15"/><path stroke="#1557ff" stroke-width="9"/></svg></div>
+<div id="beside">
+<h2 aria-live="polite"></h2>
+<p id="hint" role="status"></p>
+<form id="search"><label>Object and part<input id="part" type="text" placeholder="Bike seat" maxlength="60" autocomplete="off" required></label><button id="find" class="big">Guess for me</button>
+<small>The guess is often wrong, so check the circle. First use downloads about 180 MB.</small></form>
+<div class="acts"><button id="confirm" class="big" hidden>Yes, that’s it</button><button id="clear" class="ghost" hidden>Clear the circle</button><button id="mark" class="big" hidden>Start over</button><button id="close" class="link">Close</button></div>
+</div></section>
+</main><script type="module" src="/photo.js"></script></body></html>

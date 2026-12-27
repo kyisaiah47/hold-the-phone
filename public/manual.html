@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffd81f">
+<meta name="robots" content="noindex">
+<title>Find a manual · Hold the Phone</title>
+<link href="/look.css" rel="stylesheet">
+<body class="page">
+<header id="top"><a href="/" id="mark">Hold the Phone</a><a class="plain" href="/">Back to repairs</a></header>
+<main>
+<h1>Fixing something else?</h1>
+<section>
+<h2>Find its manual</h2>
+<p>Look through 378 iFixit guides for your exact model.</p>
+<form id="lookup" autocomplete="off">
+<label>Exact model<input id="model" placeholder="Logitech G703" maxlength="80"></label>
+<label>Part<input id="piece" placeholder="Mouse feet" maxlength="60" required></label>
+<label><input id="present" type="checkbox">I can see this part</label>
+<button class="big">Find the guide</button></form>
+<div id="result" role="status"></div>
+<small>Guide names from <a href="https://www.ifixit.com/">iFixit</a>, shared under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA</a>.</small>
+</section>
+<section id="webcam">
+<h2>Webcam gone black?</h2>
+<p>It may just be the privacy shutter. This checks with the camera itself, and nothing leaves your computer.</p>
+<button id="test" class="big">Check my camera</button>
+<div id="session" hidden>
+<video muted autoplay playsinline></video>
+<p id="prompt" aria-live="polite"></p>
+<div class="acts"><button id="yes" class="big">Yes</button><button id="different" class="ghost">That’s different</button><button id="again" class="ghost">Restart</button><button id="talk" class="link">Read it aloud</button><button id="end" class="link">Close camera</button></div>
+<p id="voice"></p>
+</div>
+<p id="error" role="status"></p>
+<small>From <a href="https://support.microsoft.com/en-us/windows/hardware/camera/camera-doesn-t-work-in-windows">Microsoft camera help</a></small>
+</section></main><script type="module" src="/manual.js"></script></body></html>

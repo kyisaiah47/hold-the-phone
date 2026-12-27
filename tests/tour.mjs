@@ -1,0 +1,19 @@
+// Walks one cause to the end by tapping, right and wrong way of every step, and checks each screen. node tests/tour.mjs [desk|phone] repair cause [url] [out]
+import {chromium} from 'playwright-core';import {mkdirSync,existsSync} from 'node:fs';import {repairs} from '../public/shared/repairs.js';
+const [size='desk',repair='toilet',cause='high',url='http://localhost:8799',out='/tmp/htp-docs/t']=process.argv.slice(2),R=repairs[repair],C=R.causes[cause];mkdirSync(out,{recursive:true});
+const b=await chromium.launch({args:['--mute-audio','--use-angle=metal','--enable-gpu'],channel:existsSync(chromium.executablePath())?undefined:'chrome'});
+const c=await b.newContext(size==='phone'?{viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true}:{viewport:{width:1440,height:900}}),p=await c.newPage(),bad=[];
+p.on('pageerror',e=>bad.push('error '+e.message));p.on('console',m=>m.type()==='error'&&bad.push(m.text().slice(0,160)));let n=0;
+const shot=async name=>{await p.waitForTimeout(1700);const o=await p.evaluate(()=>{const seen=e=>e.getClientRects().length,B=e=>e.getBoundingClientRect(),x=[];const L=[...document.querySelectorAll('#talking,#case,#ways,#bar,.tag,#mark,#join,#steps')].filter(e=>seen(e)&&e.style.opacity!=='0');
+  for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){if(innerWidth<860&&[L[i].id,L[j].id].sort().join()==='bar,talking')continue;const a=B(L[i]),b=B(L[j]);if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)x.push((L[i].id||L[i].textContent)+' over '+(L[j].id||L[j].textContent))}
+  for(const e of document.querySelectorAll('.tag')){const a=B(e);if(e.style.opacity!=='0'&&seen(e)&&(a.left<0||a.right>innerWidth))x.push('tag off screen '+e.textContent)}
+  const t=document.querySelector('#talking');if(t.scrollHeight>t.clientHeight+3)x.push('panel scrolls');return x});if(o.length)bad.push(name+': '+o.join(' | '));await p.screenshot({path:`${out}/${repair}-${cause}-${size}-${String(++n).padStart(2,'0')}-${name}.png`})};
+const phase=()=>p.getAttribute('body','data-phase'),said=()=>p.textContent('#say'),tap=async s=>{const w=await said();await p.click(s,{timeout:5000});await p.waitForFunction(w=>document.querySelector('#say').textContent!==w,w,{timeout:6000})};
+try{await p.goto(url);await p.waitForTimeout(1200);await p.click('#type');await p.waitForSelector('[data-pick]');await tap(`[data-pick=${repair}]`);
+ if(await phase()==='open'){await shot('open');await tap('[data-act=yes]')}
+ for(let i=0;i<8&&await phase()==='ask';i++){const t=await said(),k=Object.keys(R.clues).find(k=>t.includes(R.clues[k].ask));await shot('ask-'+k);if(!C.expect[k]){bad.push('needless question '+k);break}await tap(`[data-act=${C.expect[k]}]`)}
+ await shot('cause');await tap('[data-act=yes]');
+ for(const id of C.steps){const s=R.steps[id];if(!(await said()).includes(s.say))bad.push('wrong step, wanted '+id);await shot(id);await p.click('[data-way=wrong]');if(await p.getAttribute('[data-way=wrong]','aria-pressed')!=='true')bad.push('toggle dead on '+id);await shot(id+'-wrong');
+  if(s.kind==='find'){await p.click('[data-way=right]');await p.waitForTimeout(900);const T=await p.$$eval('.tag',e=>e.filter(x=>x.style.opacity!=='0').map(x=>x.dataset.part));if(T.length<2)bad.push(id+' shows only '+T);const w=Object.keys(s.not).find(k=>T.includes(k));const el=await p.$(`.tag[data-part="${w}"]`);if(el){await tap(`.tag[data-part="${w}"]`);await shot(id+'-stopped')}else bad.push('no tag for '+w);await tap(`.tag[data-part="${s.part}"]`)}else await tap('[data-act=yes]')}
+ await shot('done');if(await phase()!=='done')bad.push('did not finish')}catch(e){bad.push('stopped: '+e.message.split('\n')[0])}
+console.log(size,repair,cause,n+' stills',bad.length?'\n  '+bad.join('\n  '):'clean');await b.close();

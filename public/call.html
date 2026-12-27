@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd81f">
+<meta name="robots" content="noindex">
+<title>Call · Hold the Phone</title>
+<link href="/look.css" rel="stylesheet"><link href="/call.css" rel="stylesheet">
+<body>
+<main id="phone">
+<section id="dial">
+<h1>Hold the Phone</h1>
+<p id="how">Enter the five numbers on your other screen.</p>
+<output id="num" aria-live="polite"></output>
+<div id="keys"></div>
+<button id="go" class="big" disabled><i class="mic"></i>Call</button>
+<button id="alone" class="link">Call without a screen</button>
+</section>
+<section id="on" hidden>
+<p id="with"></p>
+<div id="orb"><i class="mic"></i></div>
+<h2 id="state" role="status"></h2>
+<p id="cap"></p>
+<div id="ctl"><button id="hold">Mute</button><button id="end">End</button></div>
+</section>
+</main>
+<script type="module" src="/call.js"></script>
+</body></html>

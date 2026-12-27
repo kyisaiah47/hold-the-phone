@@ -1,43 +1,39 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#FFD81F">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd81f">
 <meta name="robots" content="noindex">
 <title>Hold the Phone</title>
-<link href="style.css" rel="stylesheet">
-<main>
-  <section id="intro">
-    <h1>Hold<br>the<br>phone.</h1>
-    <p>Something broken? Show us the part that’s giving you trouble.</p>
-    <div class="sheet">
-      <button id="start">Start camera</button>
-      <a class="desklink" href="guide.html">Walk me through a fix →</a><a href="help.html">Find a manual or check a webcam</a>
-      <button id="choose">Use a photo instead</button>
-      <input type="file" accept="image/*" hidden>
-      <div id="note" role="status">Pictures stay on this device. Find a part by name or tap to mark it. Calls are off.</div>
-    </div>
+<meta name="description" content="Say what is broken. An AI helper asks the one question that finds the cause, then checks every part with you.">
+<link rel="preload" href="/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link href="/look.css" rel="stylesheet">
+<body class="home">
+<header id="top">
+  <a href="/" id="mark">Hold the Phone</a>
+  <ol id="steps" aria-label="Steps" hidden></ol>
+  <button id="join" class="pill" hidden></button>
+  <a class="plain homeonly" href="/call">Open the call screen</a>
+</header>
+<div id="view"><div id="stage" aria-hidden="true"></div><svg id="marks" aria-hidden="true"></svg><div id="tags"></div>
+<div id="ways" role="group" aria-label="Show" hidden><button data-way="right">Right way</button><button data-way="wrong">Common mistake</button></div></div>
+<main id="home">
+  <section id="hero">
+    <h1>Say what’s broken. We’ll find the right part together.</h1>
+    <p>Your hands are full, so talk. An AI helper listens, rules out the wrong causes, and stops you before you touch the wrong part.</p>
+    <div class="go"><button id="talk" class="big"><i class="mic"></i>Start talking</button><button id="type" class="ghost">Type instead</button></div>
+    <form id="code"><label for="digits">Already on a call? Enter its code</label><input id="digits" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="5 numbers"><button class="ghost">Join</button></form>
   </section>
-  <section id="preview" hidden>
-    <div id="frame">
-      <video muted playsinline autoplay></video>
-      <canvas hidden></canvas>
-      <svg aria-hidden="true"><path stroke="white" stroke-width="15"/><path stroke="#1557ff" stroke-width="9"/></svg>
-    </div>
-    <button id="close">Close</button>
-    <div class="sheet">
-      <h2 aria-live="polite"></h2>
-      <p id="hint" role="status"></p>
-      <form id="search">
-        <label for="part">Object and part</label>
-        <div><input id="part" type="text" placeholder="e.g. bike seat" maxlength="60" autocomplete="off" required><button id="find">Find it</button></div>
-        <small>First use downloads about 180 MB. Try Wi-Fi.</small>
-      </form>
-      <button id="confirm" hidden>Yes, that’s the part</button>
-      <button id="clear" hidden>Clear the circle</button>
-      <button id="mark" hidden>Start over</button>
-    </div>
-  </section>
+  <section id="test"><div id="told" aria-live="polite"><h2>This door leans. Which screw fixes it?</h2><p>Tap one of the two.</p></div></section>
+  <section id="jobs"><h2>Three repairs people get wrong</h2><ul></ul></section>
+  <footer><p>No mains electricity, gas or guesses. If there’s no checked guide, it says so.</p><nav><a href="/manual.html">Find a manual</a><a href="/manual.html#webcam">Black webcam</a><a href="/photo.html">Mark a part in a photo</a></nav></footer>
 </main>
-<script type="module" src="app.js"></script>
+<main id="live" hidden>
+  <section id="talking" aria-live="polite"></section>
+  <section id="case" aria-label="What it could be"></section>
+  <form id="bar" autocomplete="off"><button type="button" id="mic" aria-label="Start talking"><i class="mic"></i></button><p id="ear" role="status"></p><input id="words" maxlength="300" aria-label="Type what you see" placeholder="Or type what you see"><button id="send">Send</button></form>
+</main>
+<dialog id="share"></dialog>
+<script type="module" src="/app.js"></script>
+</body>
 </html>

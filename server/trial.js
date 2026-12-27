@@ -1,4 +1,4 @@
-import {Guide,jobs} from '../public/flow.js';
+import {Guide,jobs} from './shoe.js';
 const xml=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const say=s=>'<Say>'+xml(s)+'</Say>';
 const wrap=s=>new Response('<Response>'+s+'</Response>',{headers:{'content-type':'text/xml'}});

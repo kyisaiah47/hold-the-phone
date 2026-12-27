@@ -1,0 +1,8 @@
+{
+ "name":"hold-the-phone-staging","main":"server/index.js","compatibility_date":"2026-12-01","compatibility_flags":["nodejs_compat"],
+ "assets":{"directory":"./public","binding":"ASSETS","run_worker_first":["/api/*","/relay","/voice/start","/trial","/trial/*"]},
+ "durable_objects":{"bindings":[{"name":"ROOM","class_name":"Room"},{"name":"METER","class_name":"Meter"}]},
+ "migrations":[{"tag":"v1","new_sqlite_classes":["Room","Meter"]}],
+ "vars":{"DAY_USD":"2","VISITOR_USD":"0.30"},
+ "observability":{"enabled":true}
+}

@@ -1,168 +1,168 @@
-import {Selection} from './selection.js';
-const selection = new Selection();
-const $ = selector => document.querySelector(selector);
-const video = $('video'), canvas = $('canvas'), frame = $('#frame');
-const note = $('#note'), original = note.textContent;
-let stream, request = 0, finding = false;
-function stop() {
-  stream?.getTracks().forEach(track => track.stop());
-  stream = null;
-  video.srcObject = null;
+import {repairs,sources} from '/shared/repairs.js';
+import {Line,newRoom,hasRoom} from '/line.js';
+const $=s=>document.querySelector(s),B=document.body;
+const esc=t=>String(t??'').replace(/[<>&"]/g,c=>`&#${c.charCodeAt(0)};`);
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// ---------- the model on screen ----------
+let stage,shown,makeStage;
+async function model(id){
+ if(shown===id)return stage;shown=id;const old=stage;stage=null;
+ makeStage??=(await import('/stage/stage.js')).createStage;if(shown!==id)return;
+ old?.dispose();$('#stage').replaceChildren();
+ stage=makeStage($('#stage'),{repair:id,reducedMotion:calm});stage.onPick(p=>picked(p));fit();await stage.ready;return stage;
 }
-function closePreview(message = original) {
-  request++;
-  finding = false;
-  $('#part').value = '';
-  stop();
-  canvas.width = canvas.height = 0;
-  selection.clear();
-  $('#confirm').disabled = true;
-  $('#confirm').hidden = true;
-  draw();
-  $('#intro').hidden = false;
-  $('#preview').hidden = true;
-  note.textContent = message;
-  $('#start').disabled = false;
+const small=()=>innerWidth<860;
+function fit(){
+ if(!stage)return;const w=!$('#ways').hidden;
+ if(B.className==='home')return stage.insets({top:14,right:14,bottom:14,left:14});
+ if(!small())return stage.insets({top:24,right:24,bottom:w?84:24,left:24});
+ const v=$('#view').getBoundingClientRect(),t=$('#talking').getBoundingClientRect(),c=$('#case').getBoundingClientRect();
+ $('#ways').style.bottom=v.bottom-t.top+10+'px';
+ stage.insets({top:Math.max(c.height?c.bottom-v.top:$('#steps').hidden?0:18,0)+8,right:12,left:12,bottom:v.bottom-t.top+(w?62:10)});
 }
-function show() {
-  $('#intro').hidden = true;
-  $('#preview').hidden = false;
-  video.hidden = !stream;
-  canvas.hidden = !!stream;
-  const point = selection.preview;
-  const confirmed = selection.confirmed;
-  $('h2').textContent = confirmed ? 'You confirmed it.' : point ? 'Is this the part?' : 'Find a part.';
-  $('#hint').textContent = confirmed ? 'Moving the circle will ask you to confirm again.' : point ? 'Check the circle. Tap the picture to move it, or clear it if you’re unsure.' : 'Name it below or tap the picture.';
-  $('#search').hidden = !!point;
-  $('#confirm').hidden = !point || !!confirmed;
-  $('#confirm').disabled = !point || !!confirmed || finding;
-  $('#clear').hidden = !point;
-  $('#mark').hidden = !confirmed;
-  $('#find').disabled = finding;
-  $('#part').disabled = finding;
-  draw();
+addEventListener('resize',()=>{stage?.resize();fit()});
+// ---------- marker rings, crosses and names, drawn on top of the model ----------
+let marks=[];
+const loop=(x,y,r)=>{let d='';for(let a=-2.2;a<4.7;a+=.18){const k=1+.11*(a+2.2)/6.9-.05*Math.sin(a*2);d+=(d?'L':'M')+(x+r*k*Math.cos(a)).toFixed(1)+' '+(y+r*.94*k*Math.sin(a)).toFixed(1)}return d};
+const cross=(x,y,r)=>`M${x-r} ${y-r*.9}Q${x} ${y+2} ${x+r} ${y+r*.95}M${x+r*.95} ${y-r}Q${x+2} ${y} ${x-r*.95} ${y+r}`;
+function mark(list){const k=JSON.stringify(list);if(k===mark.k)return;mark.k=k;marks=list;$('#marks').innerHTML=list.map(m=>`<g class="${m.kind}"><path class="edge"/><path class="ink" pathLength="1"/>${m.name?'<line/>':''}</g>`).join('');
+ $('#tags').innerHTML=list.map((m,i)=>m.name?`<${m.tap?'button':'span'} class="tag ${m.kind}" data-part="${m.part}">${esc(m.name)}</${m.tap?'button':'span'}>`:'').join('')}
+function drawMarks(){
+ requestAnimationFrame(drawMarks);if(!stage||!marks.length)return;
+ const box=$('#stage').getBoundingClientRect(),G=$('#marks').children,T=[...$('#tags').children];let ti=0;const put=[];
+ marks.forEach((m,i)=>{const a=stage.anchor(m.part),g=G[i],tag=m.name?T[ti++]:null,off=!a||!a.visible;g.style.opacity=off?0:1;if(tag)tag.style.opacity=off?0:1,tag.style.pointerEvents=off?'none':'';if(off)return;
+  const r=Math.max(m.kind==='maybe'?9:20,Math.min(m.kind==='maybe'?14:74,a.r*1.25+5)),d=m.kind==='bad'?cross(a.x,a.y,Math.min(r,34)):loop(a.x,a.y,r);
+  g.children[0].setAttribute('d',d);g.children[1].setAttribute('d',d);if(tag)put.push({a,r,tag,line:g.children[2],w:tag.offsetWidth,h:tag.offsetHeight})});
+ // Names sit beside their part and never on top of each other or a panel.
+ const I=area(box);put.sort((p,q)=>p.a.y-q.a.y);const cx=put.reduce((s,p)=>s+p.a.x,0)/(put.length||1),used=[];
+ for(const p of put){const gap=26,right=put.length>1?p.a.x>=cx:p.a.x<(I.l+I.r)/2;let best;
+  for(const side of right?[1,-1]:[-1,1])for(let n=0;n<14;n++){const dy=(n%2?1:-1)*Math.ceil(n/2)*(p.h*.6),x=side>0?p.a.x+p.r+gap:p.a.x-p.r-gap-p.w,X=Math.min(I.r-p.w,Math.max(I.l,x)),y=Math.min(I.b-p.h,Math.max(I.t,p.a.y-p.h/2+dy));
+   const hit=used.some(u=>X<u.x+u.w+6&&X+p.w+6>u.x&&y<u.y+u.h+6&&y+p.h+6>u.y)||put.some(q=>X<q.a.x+q.r&&X+p.w>q.a.x-q.r&&y<q.a.y+q.r&&y+p.h>q.a.y-q.r);
+   const cost=(hit?1e4:0)+Math.abs(dy)+Math.abs(X-x)*2+(side===(right?1:-1)?0:30);if(!best||cost<best.cost)best={cost,x:X,y}}
+  used.push({x:best.x,y:best.y,w:p.w,h:p.h});p.tag.style.transform=`translate(${best.x.toFixed(1)}px,${best.y.toFixed(1)}px)`;
+  const ex=best.x>p.a.x?best.x:best.x+p.w,ey=best.y+p.h/2,l=Math.hypot(ex-p.a.x,ey-p.a.y)||1;p.line.setAttribute('x1',p.a.x+(ex-p.a.x)*p.r/l);p.line.setAttribute('y1',p.a.y+(ey-p.a.y)*p.r/l);p.line.setAttribute('x2',ex);p.line.setAttribute('y2',ey)}
 }
-$('#start').onclick = async () => {
-  const id = ++request;
-  $('#start').disabled = true;
-  note.textContent = 'Allow camera access or choose a photo.';
-  try {
-    const media = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-    if (id !== request) return media.getTracks().forEach(track => track.stop());
-    stream = media;
-    stream.getVideoTracks()[0].onended = () => { if (stream === media) closePreview('Camera stopped. Try again or choose a photo.'); };
-    video.srcObject = media;
-    show();
-    await video.play();
-  } catch {
-    if (id === request && !selection.preview) closePreview('Camera unavailable. Allow camera access or choose a photo.');
-  }
-};
-$('#choose').onclick = () => { closePreview(); $('input[type=file]').click(); };
-function freeze(source, width, height) {
-  const ratio = Math.min(1, 2048 / Math.max(width,height));
-  canvas.width = Math.round(width * ratio);
-  canvas.height = Math.round(height * ratio);
-  canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
-  stop();
+function area(box){const p=10,w=$('#ways').hidden?0:58;if(B.className==='home'||!small())return {l:p,r:box.width-p,t:p,b:box.height-p-(w&&76)};
+ const t=$('#talking').getBoundingClientRect(),c=$('#case').getBoundingClientRect();return {l:p,r:box.width-p,t:(c.height?c.bottom-box.top:18)+4,b:t.top-box.top-6-w}}
+drawMarks();
+// ---------- home: one real choice before any talking ----------
+const test=repairs.cabinet;let tried=false;
+async function home(){
+ B.className='home';$('#view').hidden=false;$('#test').prepend($('#view'));$('#home').hidden=false;$('#live').hidden=true;$('#join').hidden=$('#steps').hidden=true;
+ const s=await model('cabinet');if(!s||B.className!=='home')return;s.reset();s.look('arm',{ms:0});s.symptom('side');s.look('arm',{ms:0});fit();
+ mark([{part:'side',kind:'maybe',name:'Front screw',tap:true},{part:'depth',kind:'maybe',name:'Back screw',tap:true}]);
 }
-$('input[type=file]').onchange = async event => {
-  const file = event.target.files[0];
-  event.target.value = '';
-  if (!file) return;
-  const id = ++request;
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    if (id !== request) return;
-    freeze(img,img.naturalWidth,img.naturalHeight);
-    show();
-  } catch {
-    if (id === request) closePreview('Couldn’t open that picture. Try a JPEG or PNG.');
-  } finally { URL.revokeObjectURL(url); }
-};
-function bounds() {
-  const w = stream ? video.videoWidth : canvas.width;
-  const h = stream ? video.videoHeight : canvas.height;
-  const scale = Math.min(frame.clientWidth/w,frame.clientHeight/h);
-  return {w:w*scale,h:h*scale,x:(frame.clientWidth-w*scale)/2,y:(frame.clientHeight-h*scale)/2};
+const verdict=(ok)=>{const right=ok==='side';
+ stage.demo('side-turn',right?'right':'wrong');stage.look('whole',{ms:1100});
+ mark(right?[{part:'side',kind:'good',name:'Front screw'}]:[{part:'depth',kind:'bad',name:'Back screw'}]);
+ $('#told').className=right?'good':'bad';
+ $('#told').innerHTML=right?'<h2>Yes, the front one. The door swings straight.</h2><p>Its twin at the back pushes the door out instead. On a call, you say which one you’re touching before anything turns.</p>':'<h2>That one pushed the door out.</h2><p>They look the same. On a call you’d say “the back one”, and it would stop you before you turned it.</p><button class="ghost" id="retry">Try the other one</button>';
+ if(!right)$('#retry').onclick=()=>verdict('side');tried=true};
+function picked(part){
+ if(B.className==='home'){if(!tried&&['side','depth'].includes(part))verdict(part);return}
+ if(V?.phase==='step'){send({type:'touch',part});return}
 }
-function mark(x,y) {
-  if (stream && !video.videoWidth) return;
-  const b = bounds();
-  if (x<b.x || x>b.x+b.w || y<b.y || y>b.y+b.h) return;
-  if (finding) { request++; finding=false; }
-  selection.propose((x-b.x)/b.w,(y-b.y)/b.h);
-  if (stream) freeze(video,video.videoWidth,video.videoHeight);
-  show();
+$('#tags').onclick=e=>{const p=e.target.closest('button')?.dataset.part;if(p)picked(p)};
+$('#jobs ul').innerHTML=Object.entries(repairs).map(([id,r])=>`<li><button data-job="${id}"><img src="/stills/${id}.webp" alt="" width="640" height="480" loading="lazy"><b>${esc(r.name)}</b><span>${esc(r.trap)}</span></button><a href="${r.trapUrl}" target="_blank" rel="noreferrer">Read the post</a></li>`).join('');
+// ---------- the shared session ----------
+let ws,V,code,line,last={},way='right',ends=0,hearing='',retry=0;
+const send=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m));else toast('Reconnecting. Try again in a moment.')};
+function toast(t){$('#ear').textContent=t}
+function connect(){
+ ws=new WebSocket(`${location.origin.replace('http','ws')}/api/room/${code}?role=page`);const me=ws;
+ ws.onmessage=e=>{retry=0;const m=JSON.parse(e.data);if(m.type==='hearing'){hearing=m.text;if(m.done&&!m.text||m.text==='')line?.heardNothing();heard(m.done)}if(m.type==='state'){V=m;hearing='';paint()}};
+ ws.onclose=async()=>{if(me!==ws)return;if(++retry>6||!(await hasRoom(code).catch(()=>true))){$('#talking').innerHTML='<h2>This session has ended.</h2><a class="big" href="/">Start again</a>';return}setTimeout(connect,400*retry)};
 }
-function draw() {
-  const point = selection.preview;
-  const path = [];
-  if (point) {
-    const b = bounds(), r = Math.min(b.w,b.h)*.12;
-    for(let a=-2.2;a<4.75;a+=.12) {
-      const k = 1+.13*(a+2.2)/6.95-.05*Math.sin(a*2);
-      path.push([b.x+b.w*point[0]+r*k*Math.cos(a)+3*Math.sin(1.7*a),b.y+b.h*point[1]+r*.86*k*Math.sin(a)]);
-    }
-  }
-  document.querySelectorAll('path').forEach(p=>p.setAttribute('d',path.length?'M'+path.join('L'):''));
+async function open(c,{pick,mic}={}){
+ code=c;history.replaceState(null,'','#'+c);last={};B.className='live';$('#live').prepend($('#view'));B.dataset.phase='listen';$('#home').hidden=true;$('#live').hidden=false;$('#join').hidden=false;mark([]);scrollTo(0,0);
+ $('#join').innerHTML=`<span>Join by phone</span> <b>${c}</b>`;connect();
+ if(pick)ws.addEventListener('open',()=>send({type:'pick',id:pick}),{once:true});
+ if(mic)await talk(!!pick);
 }
-frame.onclick = event => {
-  const box = frame.getBoundingClientRect();
-  mark(event.clientX-box.left,event.clientY-box.top);
-};
-$('#confirm').onclick = () => {
-  if (finding || !selection.preview || $('#preview').hidden) return;
-  selection.confirm();
-  show();
-};
-$('#clear').onclick = () => {
-  request++;
-  finding = false;
-  selection.clear();
-  show();
-};
-$('#mark').onclick = () => closePreview();
-$('#close').onclick = () => closePreview();
-new ResizeObserver(draw).observe(frame);
-addEventListener('pagehide',()=>closePreview());
-document.addEventListener('visibilitychange',()=>{if(document.hidden && (stream || $('#start').disabled)) closePreview();});
-
-$('#search').onsubmit = async event => {
-  event.preventDefault();
-  const name = $('#part').value.trim();
-  if (!name || finding || selection.preview || $('#preview').hidden) return;
-  if (!/\S+\s+\S+/.test(name)) {
-    $('#hint').textContent='Include both the object and the part, like “bike seat”.';
-    return;
-  }
-  if (stream && !video.videoWidth) {
-    $('#hint').textContent='Wait for the picture, then try again.';
-    return;
-  }
-  if (stream) freeze(video,video.videoWidth,video.videoHeight);
-  const id = ++request;
-  finding = true;
-  show();
-  const update = text => { if (id === request) $('#hint').textContent=text; };
-  update('Opening the image model…');
-  try {
-    const {findPart} = await import('./engine/find.js');
-    if (id !== request) return;
-    const match = await findPart(canvas,name,n=>update(n===100?'Looking for the part…':'Loading model '+n+'%'));
-    if (id !== request) return;
-    finding = false;
-    if (match) selection.propose(match.x,match.y);
-    show();
-    update(selection.preview ? 'Is the circle on the ' + name + '? Tap to correct it or clear it.' :
-      'I’m unsure. Tap the part or try a closer picture.');
-  } catch {
-    if (id !== request) return;
-    finding = false;
-    show();
-    update('Model unavailable. Tap the part to mark it.');
-  }
-};
+async function begin(o){try{await open(await newRoom(),o)}catch(e){$('#hero p').textContent=e.message==='offline'?'Can’t reach the helper right now. Try again in a minute.':e.message}}
+async function talk(quiet){
+ if(line)return;const l=line=new Line(code,(k,v)=>{
+  if(k==='mode'){$('#bar').dataset.mode=v;ear()}
+  if(k==='level')$('#mic').style.setProperty('--v',Math.min(1,v*9).toFixed(2));
+  if(k==='cutin'){B.classList.add('cut');setTimeout(()=>B.classList.remove('cut'),700)}
+  if(k==='line')speaking(v);
+  if(k==='partial'){hearing=v;heard()}
+  if(k==='nomic')note='No microphone. Type below and I’ll still talk.';
+  if(k==='noears')note='Listening is off. Type below.';
+  if(k==='browserears')note='Your browser is doing the listening.';
+  if(k==='end'){line=null;note=v==='moved'?'The voice moved to your other device.':'';$('#bar').dataset.mode='off';ear()}});
+ try{await l.start({quiet})}catch{line=null;note='The voice line did not open. Type below.';ear()}
+}
+let note='';
+function ear(){const m=$('#bar').dataset.mode||'off',far=V&&!line&&(V.people.talk||V.people.phone);
+ B.classList.toggle('far',!!far);$('#mic').setAttribute('aria-label',m==='off'?'Start talking':line?.muted?'Unmute':'Mute');
+ $('#ear').textContent=note||(line?.muted?'Muted':({off:far?'Following the call on your phone':'Tap to talk',listen:'Listening. Cut in any time.',hear:'Hearing you',think:'Working it out',speak:'Talking. Cut in any time.'})[m])}
+$('#mic').onclick=()=>{note='';if(line){line.mute(!line.muted);ear()}else talk(true)};
+$('#bar').onsubmit=e=>{e.preventDefault();const t=$('#words').value.trim();if(!t)return;$('#words').value='';hearing=t;heard(true);line?line.say(t):send({type:'prompt',voicePrompt:t,last:true})};
+$('#talk').onclick=()=>begin({mic:true});$('#type').onclick=()=>begin().then(()=>$('#words').focus());
+$('#jobs').onclick=e=>{const j=e.target.closest('[data-job]');if(j)begin({pick:j.dataset.job,mic:true})};
+$('#code').onsubmit=async e=>{e.preventDefault();const c=$('#digits').value.replace(/\D/g,'');if(c.length===5&&await hasRoom(c).catch(()=>false))open(c);else{$('#code label').textContent='No call has that code. Check the five numbers';$('#code').classList.add('no')}};
+// ---------- drawing the session ----------
+const marked=(t,q)=>{let h=esc(t);for(const x of q)if(x&&x.length<t.length){const i=h.toLowerCase().indexOf(esc(x).toLowerCase());if(i>=0)h=h.slice(0,i)+'<mark>'+h.slice(i,i+esc(x).length)+'</mark>'+h.slice(i+esc(x).length)}return h};
+function heard(done){const y=$('#you');if(!y)return;y.hidden=!hearing;if(hearing){y.className=done?'you done':'you';y.textContent=hearing}}
+function speaking(t){document.querySelectorAll('#say [data-t]').forEach(e=>e.classList.toggle('now',e.dataset.t===t))}
+const btn=(act,text,cls='')=>`<button data-act="${act}" class="${cls}">${text}</button>`;
+function lastWords(){const L=V.log;let i=L.length-1;while(i>=0&&L[i].kind!=='said')i--;if(i<0)return '';const q=L.slice(i).filter(x=>x.kind==='clue').map(x=>x.quote);return {text:L[i].text,html:marked(L[i].text,q)}}
+function paint(){
+ const s=V,r=repairs[s.repair],step=r&&s.stepId?r.steps[s.stepId]:null,ph=s.phase;B.dataset.phase=ph;B.classList.toggle('slip',!!s.slip);
+ const w=lastWords(),p=[],lone=s.say.length===1&&V.phase==='listen'&&s.say[0].match(/^(.+[.!?]) ([^.!?]+[.!?])$/),big=lone?1:s.say.length-1;
+ p.push(`<p id="you" class="you done" ${w?'':'hidden'}>${w?w.html:''}</p>`);
+ p.push(`<div id="say" class="n${Math.min(4,Math.ceil(s.say.join(' ').length/75))}">`+(lone?lone.slice(1):s.say).map((t,i)=>`<p data-t="${esc(lone?s.say[0]:t)}" class="${i===big&&big?'ask':''}">${esc(t)}</p>`).join('')+'</div>');
+ const acts={open:btn('yes','Yes','big')+btn('no','Not yet','ghost'),ask:btn('yes','Yes','big')+btn('no','No','big'),cause:btn('yes','Let’s fix it','big'),paused:btn('resume','Go on','big'),stuck:btn('back','Go back one','big'),stop:btn('fresh','Start over','ghost')};
+ let a=acts[ph]||'';
+ if(ph==='step')a=step.kind==='find'?'<small class="tapit">Say it, or tap the part you’re on.</small>':btn('yes',step.kind==='check'?'Yes':'Done','big')+btn('no',step.kind==='check'?'No':'Not yet','ghost');
+ if(ph==='step'||ph==='ask')a+=btn('why','Why?','link');
+ if(ph==='step')a+='<button class="link" id="answers">'+(B.classList.contains('answers')?'Hide my answers':'Change an answer')+'</button>';
+ if(!r&&ph!=='stop')a=`<div class="picks">${Object.entries(repairs).map(([k,x])=>`<button data-pick="${k}"><img src="/stills/${k}.webp" alt=""><b>${esc(x.name)}</b></button>`).join('')}</div>`;
+ if(ph==='done')a=recap()+btn('fresh','Fix something else','big');
+ p.push(`<div class="acts">${a}</div>`);
+ if(step)p.push(`<small class="src">From ${step.src.map(k=>`<a href="${sources[k][1]}" target="_blank" rel="noreferrer">${esc(sources[k][0])}</a>`).join(' and ')}</small>`);
+ const k=p.join('');if(k!==last.k){$('#talking').innerHTML=k;last.k=k;if(s.v!==last.v){$('#talking').classList.remove('new');void $('#talking').offsetWidth;$('#talking').classList.add('new')}last.v=s.v}
+ board();stepsBar();show3d();ear();stage?.resize();requestAnimationFrame(fit);
+}
+function recap(){const L=V.log,n=k=>L.filter(k).length,r=repairs[V.repair],out=Object.keys(r.causes).length-1,c=n(x=>x.kind==='touch'&&r.causes[V.cause]?.steps.some(id=>r.steps[id].not?.[x.part])),re=n(x=>x.kind==='reopen');
+ return `<ul class="recap"><li><b>${esc(r.causes[V.cause].name)}</b> was the cause</li><li><b>${out}</b> other cause${out>1?'s':''} ruled out</li>${c?`<li><b>${c}</b> wrong part${c>1?'s':''} caught in time</li>`:''}${re?`<li><b>${re}</b> answer${re>1?'s':''} you changed</li>`:''}</ul>`}
+function why(id){const r=repairs[V.repair],c=r.causes[id];if(V.tried.includes(id))return 'Tried, and it still happens';for(const [k,v] of Object.entries(c.expect))if(V.clues[k]&&V.clues[k]!==v)return r.clues[k][V.clues[k]];return ''}
+function board(){
+ const el=$('#case'),r=repairs[V.repair];const slim=['step','done','hold','paused'].includes(V.phase)&&V.cause;el.hidden=!r||V.phase==='stop'||(slim&&!B.classList.contains('answers'));B.classList.toggle('board',!el.hidden);if(el.hidden)return;
+ const all=Object.entries(r.causes),n=V.left.length;
+ const h=(`<h2><b>${n}</b> ${n===1?'cause left':'possible causes'}</h2>`)+
+ ('<ul class="causes">'+all.map(([id,c])=>{const out=!V.left.includes(id);return `<li class="${out?'out':''} ${V.cause===id?'it':''}"><b>${esc(c.name)}</b>${out?`<span>${esc(why(id))}</span>`:''}</li>`}).join('')+'</ul>')+
+ (Object.keys(V.clues).length?`<div class="clues"><h3>What you told me</h3>${Object.entries(V.clues).map(([k,v])=>{const q=V.said[k]?.quote;return `<button data-clue="${k}" data-value="${v==='yes'?'no':'yes'}" title="Change this"><b>${esc(r.clues[k][v])}</b>${q?`<q>${esc(q)}</q>`:''}<i>Change</i></button>`}).join('')}</div>`:'');
+ if(h!==last.b){const was=new Set([...el.querySelectorAll('.out b')].map(x=>x.textContent));el.innerHTML=h;el.querySelectorAll('.out').forEach(x=>{if(!was.has(x.querySelector('b').textContent))x.classList.add('fresh')});last.b=h}
+}
+function stepsBar(){const r=repairs[V.repair],s=V.cause&&V.phase!=='cause'?r.causes[V.cause].steps:null,o=$('#steps');o.hidden=!s;if(!s)return;const at=V.phase==='done'?s.length:V.step;o.innerHTML=s.map((id,i)=>`<li class="${i<at?'did':i===at?'at':''}"><span>${i<at?'Done':i===at?'Now':'Next'}</span></li>`).join('');o.setAttribute('aria-label',V.phase==='done'?'All steps done':`Step ${at+1} of ${s.length}`)}
+async function show3d(){
+ const s=V,r=repairs[s.repair];$('#ways').hidden=!(r&&s.phase==='step'&&!s.slip);
+ if(!r){$('#view').hidden=true;mark([]);return}
+ $('#view').hidden=false;
+if(last.step!==s.stepId)way='right';const key=[s.repair,s.phase,s.ask,s.cause,s.stepId,s.slip,way].join();if(key===last.s)return;const before=last;last.s=key;
+ const st=await model(s.repair);if(!st||last.s!==key)return;stage.resize();fit();
+ const newStep=before.step!==s.stepId;last.step=s.stepId;
+ document.querySelectorAll('#ways button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.way===way));
+ if(s.phase==='ask'){const c=r.clues[s.ask],k=Object.entries(r.causes).find(([,x])=>x.key===s.ask&&x.expect[s.ask]==='yes')||Object.entries(r.causes).find(([,x])=>x.key===s.ask);st.symptom(k?k[0]:null);st.focus([c.part]);st.look(c.view,{ms:900});mark([{part:c.part,kind:'good',name:'Look here'}])}
+ else if(s.phase==='cause'){st.focus(null);const k=r.clues[r.causes[s.cause].key];if(s.cause==='tension'&&!calm)st.demo('trace','right');else{st.symptom(s.cause);st.look(k?.view||r.view,{ms:1100})}mark([])}
+ else if(s.phase==='step'){const p=r.steps[s.stepId];
+  st.demo(s.stepId,s.slip?'wrong':way);st.look(p.find||p.view,{ms:newStep?1000:600});
+  if(s.slip){st.focus([p.part,s.slip]);mark([{part:s.slip,kind:'bad',name:r.parts[s.slip].name},{part:p.part,kind:'good',name:r.parts[p.part].name,tap:true}])}
+  else if(p.kind==='find'){st.focus(null);mark([{part:p.part,kind:'maybe',name:r.parts[p.part].name,tap:true},...Object.keys(p.not||{}).slice(0,3).map(k=>({part:k,kind:'maybe',name:r.parts[k].name,tap:true}))].sort((a,b)=>a.part<b.part?-1:1))}
+  else{st.focus([p.part]);mark([{part:p.part,kind:way==='wrong'?'bad':'good',name:way==='wrong'?null:r.parts[p.part].name}])}}
+ else if(s.phase==='done'){st.finish(r.causes[s.cause]?.steps.at(-1));st.focus(null);st.look('whole',{ms:1300});mark([])}
+ else {st.focus(null);st.look(r.view,{ms:900});mark([]);if(s.phase==='open')st.reset()}
+}
+$('#ways').onclick=e=>{const w=e.target.dataset.way;if(w){way=w;last.step=V.stepId;show3d()}};
+$('#talking').onclick=e=>{const b=e.target.closest('button');if(!b)return;note='';if(line?.busy)line.hush();if(b.id==='answers'){B.classList.toggle('answers');last.k='';paint();stage?.resize();return}if(b.dataset.pick)send({type:'pick',id:b.dataset.pick});else if(b.dataset.act)send({type:b.dataset.act})};
+$('#case').onclick=e=>{const b=e.target.closest('[data-clue]');if(b)send({type:'clue',id:b.dataset.clue,value:b.dataset.value})};
+// ---------- joining from another device ----------
+$('#join').onclick=async()=>{const url=location.origin+'/call#'+code,d=$('#share');const {qr}=await import('/engine/qr.js');
+ d.innerHTML=`<h2>Put the call on your phone</h2><p>Scan this. Your phone becomes the call, and this page follows along.</p>${qr(url)}<p>Or open <b>${location.host}/call</b> and enter</p><strong>${code}</strong><small>A real phone number isn’t open to the public yet. It will use the same code.</small><button class="big">Done</button>`;
+ d.querySelector('.big').onclick=()=>d.close();d.showModal()};
+$('#share').onclick=e=>{if(e.target===e.currentTarget)e.target.close()};
+addEventListener('pagehide',()=>line?.stop());
+document.addEventListener('visibilitychange',()=>document.hidden?stage?.pause():stage?.resume());
+const c=location.hash.slice(1);if(/^\d{5}$/.test(c)&&await hasRoom(c).catch(()=>false))open(c);else home();
