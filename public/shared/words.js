@@ -25,7 +25,7 @@ export function reached(text,step){
 export function match(text,state){
  const t=text.toLowerCase().replace(/’/g,"'"),unsure=UNSURE.test(t),m={intent:'unclear',repair:null,clues:[],touching:null,next:null,lead:null};
  const kinds={toilet:/toilet|flush|cistern/,cabinet:/cabinet|cupboard|kitchen door|hinge/,sewing:/sewing|bobbin|stitch|thread nest|machine.*thread/};
- for(const k in kinds)if(kinds[k].test(t)&&!(state.repair&&!/actually|instead|different/.test(t)))m.repair=k;
+ for(const k in kinds)if(k!==state.repair&&kinds[k].test(t)&&!(state.repair&&!/actually|instead|different/.test(t)))m.repair=k;
  const id=m.repair||state.repair;
  if(id&&!/^(why|how)\b|[?]/.test(t))for(const [k,[y,n]] of Object.entries(seen[id])){const v=unsure?null:says(n,t)?'no':says(y,t)?'yes':null;if(v&&(state.phase!=='step'))m.clues.push({id:k,value:v,quote:text})}
  // "I'm not holding the hose" names no part, and neither does a guess.
