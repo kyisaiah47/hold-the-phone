@@ -1,0 +1,21 @@
+// What an outside reviewer found: false alarms, missed leaks, a dead end after a stop, and a worn flapper with no way on.
+import test from 'node:test';import assert from 'node:assert/strict';
+import {Brain} from '../public/shared/brain.js';import {repairs,stops} from '../public/shared/repairs.js';
+import {match} from '../public/shared/words.js';
+const say=(b,t,intent='answer',m={})=>b.hear(t,{intent,clues:[],...m}).join(' ');
+const at=(cause,step)=>{const b=new Brain();b.start('toilet');Object.assign(b.s,{cause,phase:'step',clues:{spill:'no',dip:'no',taut:'no'},step:repairs.toilet.causes[cause].steps.indexOf(step),shut:true});return b};
+test('ordinary words do not set off a safety stop',()=>{for(const t of ['I plugged it into the outlet','I need a socket wrench','it is plugged in at the wall socket','the water runs into the tall tube','water keeps running','the wire arm on the float','the pipe on the wall is dry'])assert.ok(!stops.some(([re])=>re.test(t)),t)});
+test('real trouble does',()=>{for(const t of ['Water is spraying out of the pipe','the pipe burst','water is leaking onto the floor',"there's water all over the bathroom floor",'the outlet is hot','I can see bare wires','it smells like burning','it is sparking']){const b=new Brain();b.start('sewing');say(b,t);assert.equal(b.s.phase,'stop',t)}});
+test('after a stop they can start over, and only then',()=>{const b=new Brain();b.start('toilet');say(b,'the pipe burst');assert.match(say(b,'yes','yes'),/Shut the water off.*start over/s);assert.match(say(b,'hello','unclear'),/start over once it is safe/);assert.equal(b.s.phase,'stop');
+ assert.match(say(b,"don't start over",'unclear'),/Shut the water off/);assert.match(say(b,'start over','unclear'),/Which is it/);assert.equal(b.s.repair,null)});
+test('a worn flapper gets a new one of the same size, then the same steps',()=>{const b=at('flapper','flap-check');
+ assert.match(say(b,'no it dropped','no'),/same size.*when you have the new one/s);assert.equal(b.s.phase,'hold');
+ assert.match(say(b,'okay','yes'),/in your hand/);assert.equal(b.s.phase,'hold');say(b,'I have to buy one tomorrow','answer');assert.equal(b.s.phase,'hold');say(b,"no I don't have it",'no');assert.equal(b.s.phase,'hold');
+ const back=new Brain(structuredClone(b.s));assert.match(back.welcome().join(' '),/in your hand/);say(back,'yes','yes');assert.equal(back.stepId,'water-off');
+ say(b,'I got the new flapper','done');assert.equal(b.stepId,'water-off');assert.equal(b.s.shut,false);b.yes('caller');b.yes('caller');b.yes('caller');b.yes('caller');assert.equal(b.stepId,'flap-hook');assert.match(b.s.say.join(' '),/old flap off/);
+ b.yes('caller');b.yes('caller');b.yes('caller');assert.equal(b.stepId,'flap-check');const x=b.no('caller').join(' ');assert.equal(b.s.phase,'stuck');assert.match(x,/plumber.*still off at the wall/s)});
+test('a flapper of the wrong size also comes back with a new one',()=>{const b=at('flapper','seat-size');b.no('caller');assert.equal(b.s.phase,'hold');say(b,"I've got it now",'answer');assert.equal(b.stepId,'water-off')});
+test('a caller comes back to the same question',()=>{const b=at('hose','hose-check');assert.equal(b.welcome().join(' '),'Welcome back. Did it stay quiet the whole time?');b.yes('caller');
+ const c=at('chain','chain-find');assert.match(c.welcome().join(' '),/running toilet. Say go on/);say(c,'go on','go');assert.equal(c.stepId,'chain-find');assert.equal(c.s.phase,'step')});
+test('no water means no water',()=>{const v=t=>match(t,{repair:'toilet',phase:'ask',ask:'spill',clues:{}}).clues.find(c=>c.id==='spill')?.value;
+ for(const t of ['no water goes into the tall tube','nothing spills over the top','no water is going over the top','it doesn’t go into the tall tube'])assert.equal(v(t),'no',t);for(const t of ['no, the water goes over the top','no it spills over the top','it never stops, it goes over the top'])assert.equal(v(t),'yes',t)});

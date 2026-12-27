@@ -2,6 +2,9 @@
 import {repairs} from './repairs.js';
 import {NOT,UNSURE} from './brain.js';
 const has=(t,...w)=>w.some(x=>new RegExp(`\\b(${x})\\b`,'i').test(t));
+// "No water goes into the tall tube" means a dry tube. "No, the water goes over" does not.
+const NONE=/\b(nothing|none|without|never|no (?!the\b|it\b|its\b|it's\b|i\b|my\b|there\b|that\b)\w)/;
+export const DRY=/\b(nothing|none|never|no (?!the\b|it\b|its\b|it's\b|i\b|my\b|there\b|that\b)\w+|not|isn't|doesn't|don't)\b[^.,;]{0,30}\b(over|into|down)\b (the )?(top|rim|edge|tall|thick|open|big|middle|overflow|tube)/i;
 const seen={
  toilet:{spill:[/(over|into|out of|down) (the )?(top|tall tube|open tube|overflow|big pipe)|spill|overflowing/i,/(below|under) the (top|rim)|not (going|spilling) over|tube is dry/i],
   dip:[/hose.*(under|in the water|pushed down|deep)|under ?water/i,/hose.*(clipped|above|in the air|out of)/i],taut:[/chain.*(tight|caught|stuck|trapped|short)/i,/chain.*(loose|slack|fine)/i]},
@@ -14,7 +17,7 @@ const named={
  cabinet:{side:/\bfront\b|(nearest|next to|closest to|by) the door/,depth:/\bback (screw|one)|at the back|rear|(furthest|away) from the door/,height:/height|round (one|screw)|(one|single|round) (screw )?on the plate/,mount:/into the (wood|cabinet)|through the plate|mounting|holds? the plate/,release:/lever|\btab\b|clip/,cup:/\bcup\b|(sunk|screws?) in(to)? the door/},
  sewing:{bobbinscrew:/(tiny|little|small)? ?screw/,bobbin:/bobbin(?! case screw)|small spool/,dial:/dial/,discs:/discs?/,wheel:/wheel/,needle:/needle/}};
 // A phrase counts only when nothing before or inside it turns it round, such as "the chain is not tight".
-const says=(re,t)=>{const x=t.match(re);if(!x)return false;const own=/^(not|no|missed|below|under)\b/.test(x[0])||/(don't|doesn't) move/.test(x[0]);return own||!NOT.test(t.slice(0,x.index).split(/[,.;]|\bbut\b/).pop()+x[0])};
+const says=(re,t)=>{const x=t.match(re);if(!x)return false;const own=/^(not|no|missed|below|under)\b/.test(x[0])||/(don't|doesn't) move/.test(x[0]);return own||![NOT,NONE].some(n=>n.test(t.slice(0,x.index).split(/[,.;]|\bbut\b/).pop()+x[0]))};
 // "It's dead quiet" is a yes when quiet is what the step is waiting for. Steps that ask for two things at once are left alone.
 const states=[/\b(quiet|silent|stopped)\b/,/\bclean\b/,/\b(straighter|straight|more even|evener|even now)\b/,/\bflush\b/,/\bsnug\b/,/\bsmooth\b/,/\bempty\b/,/\bflat\b/];
 const waits=[/quiet|stopped/,/clean/,/even/,/flush/,/snug/,/smooth/,/empty/,/flat/];
@@ -27,7 +30,7 @@ export function match(text,state){
  const kinds={toilet:/toilet|flush|cistern/,cabinet:/cabinet|cupboard|kitchen door|hinge/,sewing:/sewing|bobbin|stitch|thread nest|machine.*thread/};
  for(const k in kinds)if(k!==state.repair&&kinds[k].test(t)&&!(state.repair&&!/actually|instead|different/.test(t)))m.repair=k;
  const id=m.repair||state.repair;
- if(id&&!/^(why|how)\b|[?]/.test(t))for(const [k,[y,n]] of Object.entries(seen[id])){const v=unsure?null:says(n,t)?'no':says(y,t)?'yes':null;if(v&&(state.phase!=='step'))m.clues.push({id:k,value:v,quote:text})}
+ if(id&&!/^(why|how)\b|[?]/.test(t))for(const [k,[y,n]] of Object.entries(seen[id])){const v=unsure?null:says(n,t)||k==='spill'&&DRY.test(t)?'no':says(y,t)?'yes':null;if(v&&(state.phase!=='step'))m.clues.push({id:k,value:v,quote:text})}
  // "I'm not holding the hose" names no part, and neither does a guess.
  if(state.phase==='step'&&!unsure){const u=t.replace(/(\b(not|never|instead of|isnt|dont|cant|havent)\b|n't\b)[^,.;]*/g,''),p=repairs[state.repair].parts;for(const k in p)if(!['door','arm','water'].includes(k)&&u.includes(p[k].name)){m.touching=k;break}
   const fit=Object.entries(named[state.repair]).filter(([k,x])=>p[k]&&x.test(u));if(!m.touching&&fit.length===1&&!/\?|^(which|where|what|is)\b/.test(t))m.touching=fit[0][0]}

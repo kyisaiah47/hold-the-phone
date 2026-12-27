@@ -96,11 +96,11 @@ async function talk(quiet){
   if(k==='end'){line=null;note=v==='moved'?'The voice moved to your other device.':'';$('#bar').dataset.mode='off';ear()}});
  try{await l.start({quiet})}catch{line=null;note='The voice line did not open. Type below.';ear()}
 }
-let note='';
-function ear(){const m=$('#bar').dataset.mode||'off',far=V&&!line&&(V.people.talk||V.people.phone);
+let note='',moving=false;
+function ear(){if(moving&&!V?.people.phone){moving=false;note=''}const m=$('#bar').dataset.mode||'off',far=V&&!line&&(V.people.talk||V.people.phone);
  B.classList.toggle('far',!!far);$('#mic').setAttribute('aria-label',m==='off'?'Start talking':line?.muted?'Unmute':'Mute');
  $('#ear').textContent=note||(line?.muted?'Muted':({off:far?'Following the call on your phone':'Tap to talk',listen:'Listening. Cut in any time.',hear:'Hearing you',think:'Working it out',speak:'Talking. Cut in any time.'})[m])}
-$('#mic').onclick=()=>{note='';if(line){line.mute(!line.muted);ear()}else talk(true)};
+$('#mic').onclick=()=>{note='';if(line){line.mute(!line.muted);ear()}else if(V?.people.phone&&!moving){moving=true;note='You’re on your phone. Tap again to talk here.';ear()}else{moving=false;talk(true)}};
 $('#bar').onsubmit=e=>{e.preventDefault();const t=$('#words').value.trim();if(!t)return;$('#words').value='';hearing=t;heard(true);line?line.say(t):send({type:'prompt',voicePrompt:t,last:true})};
 $('#talk').onclick=()=>begin({mic:true});$('#type').onclick=()=>begin().then(()=>$('#words').focus());
 $('#jobs').onclick=e=>{const j=e.target.closest('[data-job]');if(j)begin({pick:j.dataset.job,mic:true})};
@@ -116,7 +116,7 @@ function paint(){
  const w=lastWords(),p=[],lone=s.say.length===1&&V.phase==='listen'&&s.say[0].match(/^(.+[.!?]) ([^.!?]+[.!?])$/),big=lone?1:s.say.length-1;
  p.push(`<p id="you" class="you done" ${w?'':'hidden'}>${w?w.html:''}</p>`);
  p.push(`<div id="say" class="n${Math.min(4,Math.ceil(s.say.join(' ').length/75))}">`+(lone?lone.slice(1):s.say).map((t,i)=>`<p data-t="${esc(lone?s.say[0]:t)}" class="${i===big&&big?'ask':''}">${esc(t)}</p>`).join('')+'</div>');
- const acts={hold:(step?.then?btn('yes','Both are tight','big'):'')+btn('back','Go back one','ghost'),open:btn('yes','Yes','big')+btn('no','Not yet','ghost'),ask:btn('yes','Yes','big')+btn('no','No','big')+btn('unsure','Not sure','ghost'),cause:btn('yes','Let’s fix it','big'),paused:btn('resume','Go on','big'),stuck:btn('back','Go back one','big'),stop:btn('fresh','Start over','ghost')};
+ const acts={hold:(step?.then||step?.swapTo?btn('yes',step.thenBtn||'Both are tight','big'):'')+btn('back','Go back one','ghost'),open:btn('yes','Yes','big')+btn('no','Not yet','ghost'),ask:btn('yes','Yes','big')+btn('no','No','big')+btn('unsure','Not sure','ghost'),cause:btn('yes','Let’s fix it','big'),paused:btn('resume','Go on','big'),stuck:btn('back','Go back one','big'),stop:btn('fresh','Start over','ghost')};
  let a=acts[ph]||'';
  if(ph==='step')a=s.which?step.which.map(([k,x])=>k==='still'?btn(k,x,'ghost'):`<button data-act="left" data-id="${k}" class="ghost">${x}</button>`).join(''):step.kind==='find'||s.slip?'<small class="tapit">Say it, or tap the part you’re on.</small>':step.tune?btn('yes','Better','big')+btn('same','Same','ghost')+btn('worse','Worse','ghost'):(([y,n])=>btn('yes',y,'big')+btn('no',n,'ghost'))(step.btns||(/^(Tell|What)/.test(step.ask)?['Done','Not yet']:['Yes','No']))+(step.third&&!s.slip?btn(...step.third,'ghost'):'');
  if(oops){p.length=0;p.push(`<div id="say" class="n1 oops"><p>Don’t do this</p><p class="ask">${esc(oopsText(step))}</p></div>`);a='<button data-back="1" class="big">Show me the right way</button>'}

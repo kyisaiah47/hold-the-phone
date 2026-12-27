@@ -4,16 +4,25 @@ import {understand,flat,paidOn} from './ai.js';
 import {speak,wav,key} from './voice.js';
 import {Ears,FreeEars} from './ears.js';
 import lines from './lines.json';
-const LIFE=2*3600e3,known=new Set(lines);
+const HOUR=3600e3,known=new Set(lines);
 const dial=path=>async apiKey=>{const r=await fetch('https://api.openai.com/v1/realtime'+path,{headers:{Upgrade:'websocket',Authorization:'Bearer '+apiKey}});if(!r.webSocket)throw Error('no socket '+r.status);r.webSocket.accept();return r.webSocket};
 const earsLine=dial('?intent=transcription'),voiceLine=dial('?model=gpt-realtime-2.1-mini');
+const CODE=/\b(page|call|session|website|web|screen) code\b|\b(what['’]?s|what is|tell me|give me|read me) (the|my|that) (code|five (numbers|digits))\b/i;
 // One room per repair call. The call and every open page share this one state.
 export class Room extends DurableObject{
  constructor(ctx,env){super(ctx,env);this.sounds=new Map();this.turn=Promise.resolve();
   ctx.blockConcurrencyWhile(async()=>{const d=await ctx.storage.get('d');this.d=d||null;this.brain=new Brain(d?.state)})}
- async open(code,who){if(this.d&&Date.now()-this.d.at<LIFE)return false;this.d={code,who,at:Date.now(),n:0};this.brain=new Brain();this.brain.hello();await this.save();return true}
- exists(){return !!this.d&&Date.now()-this.d.at<LIFE}
- async save(){this.d.at=Date.now();this.d.state=this.brain.s;await this.ctx.storage.put('d',this.d);await this.ctx.storage.setAlarm(Date.now()+LIFE)}
+ async open(code,who){if(this.exists())return false;this.d={code,who,at:Date.now(),n:0};this.brain=new Brain();this.brain.hello();await this.save();return true}
+ exists(){return !!this.d&&Date.now()-this.d.at<this.life}
+ // Two hours, or a day while someone is out buying a part.
+ get life(){return (this.brain.s.phase==='hold'||this.brain.s.was==='hold'&&this.brain.s.phase==='paused'?24:2)*HOUR}
+ // A caller is remembered by a scrambled code, never by number.
+ async claim(caller,known){this.d.caller=caller;this.d.known=known;await this.save()}
+ waiting(caller,dropped){return this.exists()&&this.d.caller===caller&&(dropped||this.brain.open)}
+ state(){return this.brain.s}
+ // A call that joins an empty page brings its repair along.
+ async adopt(s){if(this.brain.s.repair||!s?.repair)return;this.brain=new Brain({...s,v:Math.max(s.v,this.brain.s.v)+1});await this.save()}
+ async save(){this.d.at=Date.now();this.d.state=this.brain.s;await this.ctx.storage.put('d',this.d);await this.ctx.storage.setAlarm(Date.now()+this.life)}
  async alarm(){for(const w of this.ctx.getWebSockets())w.close(1000,'ended');await this.ctx.storage.deleteAll();this.d=null}
  get meter(){return this.env.METER.get(this.env.METER.idFromName('day'))}
  // Three rungs: paid AI while it is on and within today's limit, then the free model, then plain word matching with buttons and typing.
@@ -41,12 +50,22 @@ export class Room extends DurableObject{
  // Say the approved lines to whoever is on the line. Fixed lines are recorded already; new ones are spoken and checked.
  say(){
   const s=this.brain.s,V=this.voices();
+  const phone=this.ctx.getWebSockets('phone');if(phone.length)this.phone(phone);
   s.say.forEach((token,i)=>{let voice=null;
    if(known.has(token))voice=`/voice/${key(token)}.mp3`;
    else if(this.paid&&this.env.OPENAI_API_KEY&&this.ctx.getWebSockets('talk').length){const id=++this.d.n;voice=`/api/room/${this.d.code}/say/${id}`;
     this.sounds.set(id,speak(token,this.env.OPENAI_API_KEY,{open:voiceLine}).then(x=>{this.spend(x.usd);return wav(x.pcm)}).catch(e=>{this.spend(e.usd||.003);console.log('voice',e.message);return null}));
     if(this.sounds.size>12)this.sounds.delete(this.sounds.keys().next().value)}
-   for(const w of V)try{w.send(JSON.stringify({type:'text',token,last:i===s.say.length-1,interruptible:true,...(this.ctx.getTags(w).includes('talk')?{turn:s.v,voice}:{})}))}catch{}});
+   for(const w of this.ctx.getWebSockets('talk'))try{w.send(JSON.stringify({type:'text',token,last:i===s.say.length-1,interruptible:true,turn:s.v,voice}))}catch{}});
+ }
+ // The phone gets the same lines, plus two things only a caller needs: how to see the part, and that a long wait does not need an open call.
+ phone(P){
+  const b=this.brain,s=b.s,L=[...s.say],told=this.d.told||={},once=(k,line,at)=>{if(!told[k]){told[k]=1;L.splice(at,0,line)}};
+  if(s.phase==='cause'&&!this.people().page)once('page','If you want to see the parts, ask me for the page code.',-1);
+  if(this.d.known&&s.phase==='step'&&b.step.wait&&L.at(-1)===b.step.ask)once(b.stepId,"You can hang up now and call back when it's time. I'll keep our place.",-1);
+  if(this.d.known&&s.phase==='hold'&&b.step.swapTo)once('hold',"You can hang up. I'll keep our place until tomorrow.",L.length);
+  // Twilio joins the pieces of one reply as they are, so each needs its own space.
+  L.forEach((t,i)=>{const last=i===L.length-1;for(const w of P)try{w.send(JSON.stringify({type:'text',token:last?t:t+' ',last,interruptible:true}))}catch{}});
  }
  async act(f){this.turn=this.turn.then(f).then(async()=>{await this.save();this.cast()}).catch(e=>console.log('turn',e.stack));return this.turn}
  // They paused. Start reading now, and use it only if the finished sentence is the same and nothing else has moved.
@@ -58,6 +77,7 @@ export class Room extends DurableObject{
   if(!text)return this.cast({type:'hearing',text:''});text=text.slice(0,400);
   this.cast({type:'hearing',text,done:true});
   return this.act(async()=>{
+   if(CODE.test(text)&&this.ctx.getWebSockets('phone').length){this.brain.tell(`Open the website, find Already on a call, and enter ${[...this.d.code].join(', ')}.`);return this.say()}
    const e=this.early;this.early=null;let m=e&&e.key===this.brain.s.v+flat(text)?await Promise.race([e.read,new Promise(r=>setTimeout(r,1800))]):null;const early=!!m;
    if(!m){await this.allowed();m=await understand(text,this.brain,this.env,{cut:this.cut,allowed:this.paid,spare:this.free});this.spend(m.usd,m.neurons)}this.cut=null;
    if(m.model==='words'&&this.ai&&m.errors.length)console.log('ai',m.errors.join());
@@ -72,7 +92,7 @@ export class Room extends DurableObject{
    if(!this.ears||this.ears.dead||this.ears.paid&&!this.paid)this.listen(ws);if(this.ears.sec>60)this.bill(this.ears);this.ears.sound(raw);return}
   if(raw.length>4000)return;let m;try{m=JSON.parse(raw)}catch{return}
   if(role==='page')return this.page(m);
-  if(m.type==='setup'){await this.allowed();if(role==='talk')ws.send(JSON.stringify({type:'info',ai:this.ai}));if(role==='talk'&&this.ai)this.listen(ws);this.cast();if(m.quiet)return;return this.act(async()=>{this.brain.s.say.length||this.brain.hello();this.say()})}
+  if(m.type==='setup'){await this.allowed();if(role==='talk')ws.send(JSON.stringify({type:'info',ai:this.ai}));if(role==='talk'&&this.ai)this.listen(ws);this.cast();if(m.quiet||m.mode==='quiet')return;return this.act(async()=>{if(m.mode==='joined'||m.mode==='back'){this.brain[m.mode==='back'?'welcome':'joined']();return this.say()}this.brain.s.say.length||this.brain.hello();this.say()})}
   if(m.type==='lull')return this.ears?.lull();
   if(m.type==='commit'){if(!this.ears?.commit(m.more!==false))this.cast({type:'hearing',text:''});return}
   if(m.type==='prompt'&&m.last!==false)return this.heard(String(m.voicePrompt||'').trim());
@@ -106,5 +126,7 @@ export class Meter extends DurableObject{
  async spend(who,usd,units=0){const d=this.day();for(const [k,n] of [[d,usd],[d+who,usd],['u'+d,units],['u'+d+who,units]])if(n)await this.ctx.storage.put(k,((await this.ctx.storage.get(k))||0)+n);if(!await this.ctx.storage.getAlarm())await this.ctx.storage.setAlarm(Date.now()+864e5)}
  async tries(who,max){const k='t'+this.day()+who,n=((await this.ctx.storage.get(k))||0)+1;await this.ctx.storage.put(k,n);return n<=max}
  async total(){const [a=0,b=0]=await Promise.all([this.ctx.storage.get(this.day()),this.ctx.storage.get('u'+this.day())]);return {usd:a,units:b}}
- async alarm(){const d=this.day();for(const k of (await this.ctx.storage.list()).keys())if(!k.includes(d))await this.ctx.storage.delete(k);await this.ctx.storage.setAlarm(Date.now()+864e5)}
+ async lastCall(who){const x=await this.ctx.storage.get('caller'+who);return x&&Date.now()-x.at<864e5?x.code:null}
+ async called(who,code){await this.ctx.storage.put('caller'+who,{code,at:Date.now()});if(!await this.ctx.storage.getAlarm())await this.ctx.storage.setAlarm(Date.now()+864e5)}
+ async alarm(){const d=this.day();for(const [k,v] of await this.ctx.storage.list())if(k.startsWith('caller')?Date.now()-v.at>864e5:!k.includes(d))await this.ctx.storage.delete(k);await this.ctx.storage.setAlarm(Date.now()+864e5)}
 }

@@ -1,11 +1,17 @@
 import {validateRequest} from 'twilio/lib/webhooks/webhooks.js';
 import {trial} from './trial.js';
+import {repairs} from '../public/shared/repairs.js';
 export {Room,Meter} from './room.js';
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json','cache-control':'no-store'}});
+// Part names the phone's speech reader would not expect.
+const HINTS=[...new Set(['flapper','overflow tube','refill hose','fill valve','anticlockwise','bobbin','tension dial','take-up lever','presser foot','thread nest',...Object.values(repairs).flatMap(r=>Object.values(r.parts).flatMap(p=>[p.name,p.also]))].filter(Boolean))].join(',');
 const xml=t=>new Response('<?xml version="1.0" encoding="UTF-8"?><Response>'+t+'</Response>',{headers:{'content-type':'text/xml'}});
 const esc=t=>t.replace(/[<>&"']/g,c=>`&#${c.charCodeAt(0)};`);
 const room=(env,code)=>env.ROOM.get(env.ROOM.idFromName(code)),meter=env=>env.METER.get(env.METER.idFromName('day'));
 async function visitor(req,env){const day=new Date().toISOString().slice(0,10),b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(day+(env.SALT||'')+(req.headers.get('cf-connecting-ip')||'local')));return [...new Uint8Array(b)].slice(0,8).map(x=>x.toString(16).padStart(2,'0')).join('')}
+// A caller's number is kept only as a scrambled code, so the same phone can pick up where it left off. A withheld number falls back to this one call.
+const listed=n=>/^\+\d{8,15}$/.test(n||'')&&!/^\+(266696687|7378742833|2562533|8656696|86282452253)$/.test(n);
+async function caller(env,id){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('caller'+(env.SALT||'')+id));return [...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function fresh(env,who){for(let i=0;i<8;i++){const code=String(10000+crypto.getRandomValues(new Uint32Array(1))[0]%90000);if(await room(env,code).open(code,who))return code}throw Error('full')}
 async function signed(req,env,url=req.url){
  const data=req.method==='POST'?await req.clone().formData():[],params=Object.fromEntries(data);
@@ -14,14 +20,20 @@ async function signed(req,env,url=req.url){
 const digits=t=>{const w={zero:0,oh:0,one:1,two:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,nine:9};const d=t.toLowerCase().replace(/[a-z]+/g,x=>w[x]??' ').replace(/[^0-9]/g,'');return d.length===5?d:null};
 // A real ConversationRelay call lands here. Caller says or keys the page's five numbers and moves into that room.
 async function relay(req,env,ctx){
- const [a,b]=Object.values(new WebSocketPair());b.accept();let inner,setup,keys='';
+ const [a,b]=Object.values(new WebSocketPair());b.accept();let inner,setup,keys='',at,me,known=false;
  // A phone left off the hook would drain the shared phone credit, so a call ends itself.
  const cap=setTimeout(()=>{b.send(JSON.stringify({type:'text',token:'This call has reached its time limit. Leave the repair as it is, and call back to carry on.',last:true}));setTimeout(()=>{if(b.readyState===1)b.send(JSON.stringify({type:'end'}))},7000)},(+env.CALL_MINUTES||20)*6e4);
- const join=async(code,quiet)=>{const r=await room(env,code).fetch(new Request('https://room/?role=phone',{headers:{Upgrade:'websocket'}}));if(!r.webSocket)return false;const old=inner;inner=r.webSocket;inner.accept();const mine=inner;
-  inner.addEventListener('message',e=>{if(inner===mine)b.send(e.data)});inner.addEventListener('close',()=>{if(inner===mine)b.close()});inner.send(JSON.stringify({...setup,quiet}));old?.close();return true};
- const tryCode=async c=>{if(await room(env,c).exists()&&await join(c,true)){b.send(JSON.stringify({type:'text',token:"You're joined to the page. Tell me what's wrong.",last:true}));return true}b.send(JSON.stringify({type:'text',token:"I can't find that page. Check the five numbers, or just tell me what's wrong.",last:true}));return true};
+ const join=async(code,mode)=>{const r=await room(env,code).fetch(new Request('https://room/?role=phone',{headers:{Upgrade:'websocket'}}));if(!r.webSocket)return false;const old=inner;inner=r.webSocket;inner.accept();const mine=inner;
+  inner.addEventListener('message',e=>{if(inner===mine)b.send(e.data)});inner.addEventListener('close',e=>{if(inner!==mine)return;inner=null;if(b.readyState!==1)return;if(e.code!==4001)return b.close();
+   b.send(JSON.stringify({type:'text',token:'The voice has moved to your other device, so this call is ending. The repair carries on there.',last:true}));setTimeout(()=>{if(b.readyState===1)b.send(JSON.stringify({type:'end'}))},7000)});
+  at=code;await room(env,code).claim(me,known);await meter(env).called(me,code);inner.send(JSON.stringify({...setup,mode}));old?.close();return true};
+ const tryCode=async c=>{if(c===at&&inner){inner.send(JSON.stringify({...setup,mode:'joined'}));return true}
+  if(await room(env,c).exists()){if(at)await room(env,c).adopt(await room(env,at).state());if(await join(c,'joined'))return true}
+  b.send(JSON.stringify({type:'text',token:"I can't find that page. Check the five numbers, or just tell me what's wrong.",last:true}));return true};
  b.addEventListener('message',async e=>{let m;try{m=JSON.parse(e.data)}catch{return}
-  if(m.type==='setup'&&!setup){setup={type:'setup'};await join(await fresh(env,'phone'+(await visitor(new Request('https://x',{headers:{'cf-connecting-ip':String(m.from||'')}}),env))));return}
+  if(m.type==='setup'&&!setup){setup={type:'setup'};known=listed(m.from);me=await caller(env,known?m.from:String(m.callSid||crypto.randomUUID()));
+   const was=await meter(env).lastCall(me);if(was&&await room(env,was).waiting(me,m.connectionType==='reconnect')&&await join(was,m.connectionType==='reconnect'?'quiet':'back'))return;
+   await join(await fresh(env,'phone'+(await visitor(new Request('https://x',{headers:{'cf-connecting-ip':String(m.from||'')}}),env))),'new');return}
   if(m.type==='dtmf'){keys=(keys+m.digit).replace(/\D/g,'').slice(-5);if(keys.length===5){const k=keys;keys='';await tryCode(k)}return}
   if(m.type==='prompt'&&m.last!==false){const c=digits(m.voicePrompt||'');if(c)return tryCode(c)}
   inner?.send(e.data)});
@@ -48,7 +60,7 @@ export default {
     if(p==='/relay'){if(req.headers.get('Upgrade')!=='websocket'||!await signed(req,env,req.url.replace(/^http/,'ws')))return deny();return relay(req,env,ctx)}
     if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))return deny();
     const f=await signed(req,env);if(!f?.CallSid)return deny();
-    if(p==='/voice/start')return xml(`<Connect><ConversationRelay url="wss://${u.host}/relay" interruptible="speech" dtmfDetection="true"/></Connect>`);
+    if(p==='/voice/start')return xml(`<Connect><ConversationRelay url="wss://${u.host}/relay" interruptible="any" preemptible="true" dtmfDetection="true" reportInputDuringAgentSpeech="dtmf" applicationReconnect="true" hints="${esc(HINTS)}"/></Connect>`);
     if(p==='/trial/shoe')return trial(req);
     // Trial accounts cannot open a live socket, so this route takes turns: listen, think, speak.
     let code=u.searchParams.get('code');const first=!code;if(first)code=await fresh(env,'phone'+f.CallSid.slice(-8));

@@ -1,6 +1,6 @@
 // The AI reads messy speech. It may only choose from what the guide holds, and every clue must quote the caller.
 import {repairs} from '../public/shared/repairs.js';
-import {match,reached} from '../public/shared/words.js';
+import {DRY,match,reached} from '../public/shared/words.js';
 export const INTENTS=['describe','answer','yes','no','done','worse','same','but','go','why','different','repeat','back','stop','danger','other','unclear'];
 const str={type:'string'},nul=t=>({anyOf:[t,{type:'null'}]});
 export const schema={type:'object',additionalProperties:false,required:['intent','repair','clues','touching','next','lead'],properties:{
@@ -8,7 +8,7 @@ export const schema={type:'object',additionalProperties:false,required:['intent'
  clues:{type:'array',items:{type:'object',additionalProperties:false,required:['id','value','quote'],properties:{id:str,value:{type:'string',enum:['yes','no']},quote:str}}},
  touching:nul({type:'object',additionalProperties:false,required:['part','quote'],properties:{part:str,quote:str}}),next:nul(str),lead:nul(str)}};
 const RULES=`You are the ears and judgment of a phone repair helper. The caller has busy hands. Read what they just said and fill the form. Code speaks the actual instructions, so you never give any.
-intent: describe (tells the problem), answer (reports what they see), yes (agrees, or during a step reports what counts_as_done or answers step.ask the good way, such as "it's gone quiet" or "it's off, the water stopped"), no, done (only says the action is finished, "done", "I turned it", "okay, did that", without answering step.ask), worse (the last action moved things the wrong way: "it got worse", "now the gap is bigger", "the water is even higher"), same (the last action changed nothing: "no change", "it looks the same"), but (during a step: what step.ask checks is good or better now, yet trouble is left, like "yes, it's below the top but I still hear running", "straight and no rubbing but it's still too low", "better, but still a bit low", "it does not lean now but it pokes out"), go (ready, continue), why (asks for a reason, or questions the advice), different (what they see does not match), repeat, back, stop (wait, hold on), danger (they report gas, mains electricity, sewage, a cracked tank or an injury), other (a real household problem that is none of the repairs), unclear.
+intent: describe (tells the problem), answer (reports what they see), yes (agrees, or during a step reports what counts_as_done or answers step.ask the good way, such as "it's gone quiet" or "it's off, the water stopped"), no, done (only says the action is finished, "done", "I turned it", "okay, did that", without answering step.ask), worse (the last action moved things the wrong way: "it got worse", "now the gap is bigger", "the water is even higher"), same (the last action changed nothing: "no change", "it looks the same"), but (during a step: what step.ask checks is good or better now, yet trouble is left, like "yes, it's below the top but I still hear running", "straight and no rubbing but it's still too low", "better, but still a bit low", "it does not lean now but it pokes out"), go (ready, continue), why (asks for a reason, or questions the advice), different (what they see does not match), repeat, back, stop (wait, hold on), danger (they report gas, sparks, smoke or bare wires, sewage, a cracked tank, water spraying or leaking onto the floor, or an injury; plugging the machine in is normal), other (a real household problem that is none of the repairs), unclear.
 If they object with a theory ("isn't it the flapper?", "it must be the bobbin"), intent is why.
 "other" is for a different fault, even on the same object (for example a toilet that is blocked, a machine that will not switch on, a drawer).
 repair: only when they describe one of the repairs for the first time or switch to another. Else null.
@@ -43,7 +43,7 @@ function mend(m,text,brain){
  if(fixed.length)return {...m,intent:'answer',clues:fixed,touching:null,repair:null};
  // Where the plain words settle something for certain, they win over the model. Words that plainly mean another clue don't count for this one.
  const own=(q,s)=>match(String(q||''),s).clues,at={...brain.s,repair:repair||brain.s.repair,phase:'ask'};
- let clues=(Array.isArray(m.clues)?m.clues:[]).filter(c=>{const o=own(c.quote,at);return (!o.length||o.some(d=>d.id===c.id))&&(c.id!=='spill'||LEVEL.test(c.quote))});const sure=own(text,at);
+ let clues=(Array.isArray(m.clues)?m.clues:[]).filter(c=>{const o=own(c.quote,at);return (!o.length||o.some(d=>d.id===c.id))&&(c.id!=='spill'||LEVEL.test(c.quote))});if(DRY.test(text.replace(/’/g,"'")))clues=clues.map(c=>c.id==='spill'?{...c,value:'no'}:c);const sure=own(text,at);
  if(sure.length)clues=[...clues.filter(c=>!sure.some(d=>d.id===c.id)&&flat(c.quote||'')!==flat(text)),...(brain.s.phase!=='step'||m.intent==='but'?sure:sure.filter(d=>clues.some(c=>c.id===d.id)))];
  // Repeating what we already know about the fault in hand is not news.
  if(brain.s.phase==='step')clues=clues.filter(c=>brain.s.clues[c.id]!==c.value);
