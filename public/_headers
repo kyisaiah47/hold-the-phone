@@ -1,5 +1,5 @@
 /*
   Permissions-Policy: camera=(self), microphone=()
-  Content-Security-Policy: default-src 'self'; style-src 'self'; font-src; img-src 'self' blob:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'
+  Content-Security-Policy: default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'
   Referrer-Policy: no-referrer
   X-Robots-Tag: noindex
