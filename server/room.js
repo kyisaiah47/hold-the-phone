@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {Brain} from '../public/shared/brain.js';
+import {Brain,SPOKEN} from '../public/shared/brain.js';
 import {understand,flat,paidOn} from './ai.js';
 import {speak,wav,key} from './voice.js';
 import {Ears,FreeEars} from './ears.js';
@@ -60,7 +60,7 @@ export class Room extends DurableObject{
  }
  // The phone gets the same lines, plus two things only a caller needs: how to see the part, and that a long wait does not need an open call.
  phone(P){
-  const b=this.brain,s=b.s,L=[...s.say],told=this.d.told||={},once=(k,line,at)=>{if(!told[k]){told[k]=1;L.splice(at,0,line)}};
+  const b=this.brain,s=b.s,L=s.say.map(t=>!this.people().page&&SPOKEN[t]||t),told=this.d.told||={},once=(k,line,at)=>{if(!told[k]){told[k]=1;L.splice(at,0,line)}};
   if(s.phase==='cause'&&!this.people().page)once('page','If you want to see the parts, ask me for the page code.',-1);
   if(this.d.known&&s.phase==='step'&&b.step.wait&&L.at(-1)===b.step.ask)once(b.stepId,"You can hang up now and call back when it's time. I'll keep our place.",-1);
   if(this.d.known&&s.phase==='hold'&&b.step.swapTo)once('hold',"You can hang up. I'll keep our place until tomorrow.",L.length);
@@ -79,7 +79,10 @@ export class Room extends DurableObject{
   return this.act(async()=>{
    if(CODE.test(text)&&this.ctx.getWebSockets('phone').length){this.brain.tell(`Open the website, find Already on a call, and enter ${[...this.d.code].join(', ')}.`);return this.say()}
    const e=this.early;this.early=null;let m=e&&e.key===this.brain.s.v+flat(text)?await Promise.race([e.read,new Promise(r=>setTimeout(r,1800))]):null;const early=!!m;
-   if(!m){await this.allowed();m=await understand(text,this.brain,this.env,{cut:this.cut,allowed:this.paid,spare:this.free});this.spend(m.usd,m.neurons)}this.cut=null;
+   if(!m){await this.allowed();
+    // Silence on a phone sounds like a dropped line, so a slow answer starts with a short word. It belongs to the same reply.
+    const hold=setTimeout(()=>{for(const w of this.ctx.getWebSockets('phone'))try{w.send(JSON.stringify({type:'text',token:'One moment. ',last:false}))}catch{}},1500);
+    try{m=await understand(text,this.brain,this.env,{cut:this.cut,allowed:this.paid,spare:this.free})}finally{clearTimeout(hold)}this.spend(m.usd,m.neurons)}this.cut=null;
    if(m.model==='words'&&this.ai&&m.errors.length)console.log('ai',m.errors.join());
    this.brain.hear(text,m);this.brain.s.read={text,intent:m.intent,model:m.model,ms:m.ms,early,blocked:m.blocked.length};this.say();
   });
@@ -117,7 +120,7 @@ export class Room extends DurableObject{
  webSocketClose(ws){const t=this.ctx.getTags(ws)[0];if(t==='talk'&&!this.ctx.getWebSockets('talk').some(w=>w!==ws)){if(this.ears)this.bill(this.ears);this.ears?.close();this.ears=null}if(this.d)this.cast()}
  webSocketError(ws){this.webSocketClose(ws)}
  // One turn at a time for a plain Twilio trial call, which has no live socket.
- async ask(text){if(text)await this.heard(text);return {say:this.brain.s.say,phase:this.brain.s.phase}}
+ async ask(text){if(text)await this.heard(text);return {say:this.brain.s.say.map(t=>!this.people().page&&SPOKEN[t]||t),phase:this.brain.s.phase}}
 }
 // Counts every cent and every free unit, per day and per visitor. Free units stop well short of Cloudflare's 10,000 a day, because going past that would cost money.
 export class Meter extends DurableObject{

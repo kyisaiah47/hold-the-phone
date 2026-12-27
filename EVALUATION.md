@@ -10,7 +10,7 @@ The app now runs on Cloudflare's free daily allowance. The paid OpenAI and Anthr
 
 | Test | Result |
 |---|---|
-| Rule tests, `npm test` | 54 of 54 passed |
+| Rule tests, `npm test` | 60 of 60 passed |
 | Understanding our own 92 sentences | 89 of 92. Middle reply 0.5 s, slowest 2.6 s. One of the three misses was fixed afterwards and passes alone. The full set was not rerun |
 | The same 92, paid models | 89 of 92 |
 | The same 92, word matcher only | 70 of 92 |
@@ -20,7 +20,7 @@ The app now runs on Cloudflare's free daily allowance. The paid OpenAI and Anthr
 | Sewing machine by computer voice, staging | Finished with one misheard word ("food" for "foot"), since fixed. The rerun was cut short by our own visitor limit on its last line |
 | Reaching the visitor limit on staging | The page says "Listening is off. Tap an answer or type below." A typed toilet case still reached the right cause |
 | Paid keys while `PAID_AI` is off | Never called, whatever else fails |
-| Simulated Twilio connection, local | 43 of 43 passed, including calling back into a repair, a dropped line that rejoins, and a check that we send only message types Twilio accepts. This is not a call |
+| Simulated Twilio connection, local | 47 of 47 passed, including calling back into a repair, a dropped line that rejoins, a failed session that connects once more, and a check that we send only message types Twilio accepts. This is not a call |
 | Cost of one pass over 92 sentences | 1,304 of the 10,000 free units a day |
 
 Free listening is slower than the paid version was: 2.0 to 3.5 s for a usual reply, against 1.5 to 1.7 s. On a real call Twilio does the listening, so those waits do not carry over. Real call timings are unknown.
@@ -80,6 +80,19 @@ Each round is a fresh AI reviewer who has not seen earlier scores.
 |---|---:|---:|---:|---:|---:|---:|
 | 7 | 4 | 6 | 5 | 8 | 2 | 25 of 50 |
 | 8 | 5 | 7 | 4 | 7 | 3 | 26 of 50 |
+| 9 | 7 | 7 | 6 | 7.5 | 4.5 | 32 of 50 |
+
+Round nine expected 40 of 50 once there is a real call and a film. That is a guess by the reviewer, not a score. It found, and we then fixed (these fixes have not been scored):
+
+- "No, I smell gas" and "it's not working, sparks came out" did not stop the repair. A "no" now only cancels a warning when it is about the danger itself, such as "no smoke".
+- Getting a shock, cutting a finger, something burning, a tank with a crack in it and water running over onto the floor were missed.
+- "It is higher now" at the water level check counted as fixed when only the word matcher was listening.
+- A pause could trap the caller. News about the repair now wakes it, and "something else" or "start over" leaves it.
+- Callers with no page open were told to tap. They now hear a version with nothing to tap.
+- "I'm not sure" went round between the same questions. Each question now gets a second chance, then the line stops asking and waits.
+- A failed ConversationRelay session ended the call. It now connects once more and keeps the place. A slow answer starts with "One moment." Both are only simulated until there is a real call.
+
+Still open from round nine: no real call, number or film.
 
 Round eight found, and we then fixed:
 

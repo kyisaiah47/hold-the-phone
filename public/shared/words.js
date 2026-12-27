@@ -20,6 +20,8 @@ const named={
 const says=(re,t)=>{const x=t.match(re);if(!x)return false;const own=/^(not|no|missed|below|under)\b/.test(x[0])||/(don't|doesn't) move/.test(x[0]);return own||![NOT,NONE].some(n=>n.test(t.slice(0,x.index).split(/[,.;]|\bbut\b/).pop()+x[0]))};
 // "It's dead quiet" is a yes when quiet is what the step is waiting for. Steps that ask for two things at once are left alone.
 const states=[/\b(quiet|silent|stopped)\b/,/\bclean\b/,/\b(straighter|straight|more even|evener|even now)\b/,/\bflush\b/,/\bsnug\b/,/\bsmooth\b/,/\bempty\b/,/\bflat\b/];
+// "It is higher now" is bad news in a toilet tank, not a yes.
+export const RISING=/\b(higher|going up|rising|rose|went up)\b/i;
 const waits=[/quiet|stopped/,/clean/,/even/,/flush/,/snug/,/smooth/,/empty/,/flat/];
 export function reached(text,step){
  const t=text.toLowerCase().replace(/’/g,"'");if(!step?.ask||/ and /.test(step.ask)||/[?]|\b(but|though|except|still|worse|if|when|less|supposed|should)\b/.test(t)||NOT.test(t)||UNSURE.test(t))return false;
@@ -44,11 +46,12 @@ export function match(text,state){
  else if(has(t,'different','doesn\'t look like','not the same'))m.intent='different';
  else if(has(t,'go on','continue','ready','carry on'))m.intent='go';
  else if(state.phase==='step'&&/\b(yes|yeah|yep|better|straight|below|closer|quiet|level)\b.*\b(but|though)\b.*\b(still|bit|little|hear|also|now)\b/.test(t))m.intent='but';
+ else if(state.phase==='step'&&state.repair==='toilet'&&RISING.test(t)&&!NOT.test(t))m.intent='worse';
  else if(state.phase==='step'&&has(t,'worse','wrong way','wider','bigger'))m.intent='worse';
  else if(state.phase==='step'&&has(t,'the same','no change','no different','nothing changed'))m.intent='same';
  else if(has(t,'no','nope','not yet','still','didn\'t'))m.intent='no';
  else if(unsure||NOT.test(t)&&!/^\W*(yes|yeah|yep)\b/.test(t))m.intent='unclear';
- else if(has(t,'yes','yeah','yep','it is','it did'))m.intent='yes';
+ else if(has(t,'yes','yeah','yep')||/^\W*(it is|it did|it does|it has|they are|they do)( (now|sure|indeed))?\W*$/.test(t))m.intent='yes';
  else if(has(t,'ok','okay','done','sure'))m.intent='done';
  return m;
 }

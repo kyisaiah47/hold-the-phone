@@ -1,6 +1,6 @@
 // What an outside reviewer found: false alarms, missed leaks, a dead end after a stop, and a worn flapper with no way on.
 import test from 'node:test';import assert from 'node:assert/strict';
-import {Brain} from '../public/shared/brain.js';import {repairs,stops} from '../public/shared/repairs.js';
+import {readFileSync} from 'node:fs';import {Brain,SPOKEN} from '../public/shared/brain.js';import {repairs,stops} from '../public/shared/repairs.js';
 import {match} from '../public/shared/words.js';
 const say=(b,t,intent='answer',m={})=>b.hear(t,{intent,clues:[],...m}).join(' ');
 const at=(cause,step)=>{const b=new Brain();b.start('toilet');Object.assign(b.s,{cause,phase:'step',clues:{spill:'no',dip:'no',taut:'no'},step:repairs.toilet.causes[cause].steps.indexOf(step),shut:true});return b};
@@ -19,3 +19,16 @@ test('a caller comes back to the same question',()=>{const b=at('hose','hose-che
  const c=at('chain','chain-find');assert.match(c.welcome().join(' '),/running toilet. Say go on/);say(c,'go on','go');assert.equal(c.stepId,'chain-find');assert.equal(c.s.phase,'step')});
 test('no water means no water',()=>{const v=t=>match(t,{repair:'toilet',phase:'ask',ask:'spill',clues:{}}).clues.find(c=>c.id==='spill')?.value;
  for(const t of ['no water goes into the tall tube','nothing spills over the top','no water is going over the top','it doesn’t go into the tall tube'])assert.equal(v(t),'no',t);for(const t of ['no, the water goes over the top','no it spills over the top','it never stops, it goes over the top'])assert.equal(v(t),'yes',t)});
+// Second outside review.
+const stopped=t=>{const b=new Brain();b.start('toilet');say(b,t);return b.s.phase==='stop'};
+test('a no in front does not hide real danger',()=>{for(const t of ['No, I smell gas','No I smell gas',"No, there's smoke coming out","It's not working, sparks came out",'no smoke but there are sparks','I got a shock from it','it gave me a little shock','I cut my finger','I can smell something burning','the tank has a crack in it','there is a crack in the bowl',"it's running over onto the floor",'water is going over the side onto the floor'])assert.ok(stopped(t),t);
+ for(const t of ['no smoke',"there isn't any smoke","I don't smell gas","I can't smell any gas","it's not sparking",'no smell of gas','nothing is leaking onto the floor',"it's not leaking onto the floor",'the lid is on the floor'])assert.ok(!stopped(t),t)});
+test('higher water is never a yes',()=>{const b=at('high','high-check');assert.equal(b.step.kind,'check');for(const t of ['it is higher now','the water is going up'])assert.equal(match(t,b.s).intent,'worse',t);b.hear('it is higher now',match('it is higher now',b.s));assert.notEqual(b.s.phase,'done');assert.equal(match('it is',b.s).intent,'yes')});
+test('a pause is never a trap',()=>{const paused=()=>{const b=at('chain','chain-find');b.pause();return b};
+ let b=paused();assert.match(say(b,'hmm','unclear'),/go on.*start over/s);assert.equal(b.s.phase,'paused');b=paused();say(b,'something else','unclear');assert.equal(b.s.repair,null);
+ b=paused();say(b,"I'm on the chain",'answer',{touching:'chain'});assert.notEqual(b.s.phase,'paused');b=paused();assert.match(b.joined().join(' '),/joined to the page/);assert.equal(b.s.phase,'step');
+ b=at('chain','chain-find');b.welcome();say(b,'my toilet is still running','describe');assert.equal(b.s.phase,'step')});
+test('joining while out buying a part keeps the wait',()=>{const b=at('flapper','flap-check');b.no('caller');assert.match(b.joined().join(' '),/when you have the new one/);assert.equal(b.s.phase,'hold')});
+test('not sure never goes round in circles',()=>{const b=new Brain();b.start('toilet');const seen={};let n=0;while(b.s.phase==='ask'&&n++<20){seen[b.s.ask]=(seen[b.s.ask]||0)+1;say(b,"I'm not sure",'unclear')}assert.equal(b.s.phase,'stuck');assert.ok(Object.values(seen).every(x=>x<=4),JSON.stringify(seen));assert.ok(Object.keys(seen).length>1);say(b,'go on','go');assert.equal(b.s.phase,'ask');
+ const c=at('chain','chain-find'),said=[1,2,3].map(()=>say(c,"I don't know",'unclear'));assert.equal(new Set(said).size,3);assert.equal(c.s.phase,'paused')});
+test('a caller with no page is never told to tap',()=>{for(const [a,b] of Object.entries(SPOKEN)){assert.match(a,/\btap\b/i);assert.doesNotMatch(b,/\btap\b|page/i)}const src=readFileSync(new URL('../public/shared/brain.js',import.meta.url),'utf8').split('export class')[1];for(const l of src.match(/(["'])(?:(?!\1).)*\btap\b.*?\1/gi)||[])assert.ok(Object.keys(SPOKEN).some(k=>l.includes(k)),l)});

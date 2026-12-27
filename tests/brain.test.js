@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 import {Brain} from '../public/shared/brain.js';import {repairs,sources} from '../public/shared/repairs.js';
 const lines=new Set(JSON.parse(fs.readFileSync('server/lines.json')));
 // Newer lines that have no recording yet. The phone line speaks them anyway; the page uses the device's own voice.
-const spokenLive=['Tell me when you have the new one.',repairs.toilet.steps['flap-check'].hold,repairs.toilet.steps['flap-check'].last,repairs.toilet.steps['flap-hook'].swapSay,'The water is still off at the wall.'];
+const spokenLive=['Tell me when you have the new one.',repairs.toilet.steps['flap-check'].hold,repairs.toilet.steps['flap-check'].last,repairs.toilet.steps['flap-hook'].swapSay,'The water is still off at the wall.','Or say start over for something else.','Say go on when you can, or start over for something else.'];
 const pick=(a,r)=>a[Math.floor(r()*a.length)],seeded=n=>()=>(n=Math.imul(n^n>>>15,n|1),n^=n+Math.imul(n^n>>>7,n|61),((n^n>>>14)>>>0)/4294967296);
 // 3,000 callers who say anything in any order. The rules below must hold after every single turn.
 test('random callers never get past the rules',()=>{

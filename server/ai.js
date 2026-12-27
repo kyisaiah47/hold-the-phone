@@ -37,6 +37,7 @@ function mend(m,text,brain){
  const named=Object.keys(repairs).find(k=>k===m.repair||repairs[k].name.toLowerCase()===String(m.repair||'').toLowerCase());let repair=named===brain.s.repair?null:named||null;
  if(!repair&&!brain.s.repair&&m.intent!=='other'){const ids=(Array.isArray(m.clues)?m.clues:[]).map(c=>c.id),fit=Object.keys(repairs).filter(k=>ids.length&&ids.every(i=>repairs[k].clues[i]));repair=fit.length===1?fit[0]:null}
  const w=match(text,brain.s);if(!repair&&w.repair&&(m.intent==='describe'||brain.s.repair))repair=w.repair;
+ if(!repair&&brain.s.phase==='step'&&w.intent==='worse'&&['yes','done','answer','describe','unclear'].includes(m.intent))return {...m,intent:'worse',clues:[],touching:null};
  if(!repair&&reached(text,brain.step))return {...m,intent:'yes',clues:[],touching:null};
  // "I was wrong before" plus words that turn an earlier answer round is a corrected answer.
  const fixed=!repair&&brain.s.repair&&WRONG.test(text)?match(text,{...brain.s,phase:'ask'}).clues.filter(c=>brain.s.clues[c.id]&&brain.s.clues[c.id]!==c.value):[];

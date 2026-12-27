@@ -78,7 +78,7 @@ flowchart LR
 | The same sentences, paid models | 89 of 92 |
 | The same sentences, word matcher only | 70 of 92 |
 | Whole repairs by computer voice on the staging site | Toilet and cabinet clean. Sewing machine finishes but needs a clean rerun. Middle wait 2.0 to 3.5 s, slowest 5.5 s |
-| Simulated ConversationRelay connection | 30 of 30 checks |
+| Simulated ConversationRelay connection | 47 of 47 checks, not a real call |
 | Every step of all 11 causes, right and wrong way | 11 of 11 |
 
 The callers are computer voices and scripts we wrote, so expect worse in a noisy bathroom. Nobody outside the project has repaired anything with it yet, and there are no timings from a real call. Every failure we know about is in [EVALUATION.md](EVALUATION.md).

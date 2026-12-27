@@ -15,7 +15,17 @@ const RESTART=/\b(start (it |this )?(all )?over|start from scratch|start fresh|(
 const HAVE=/\b(got|have|bought|found|here['’]?s|ready)\b/i,LATER=/\b(have to|need|going to|gonna|will|when|if|tomorrow|later|soon|buy)\b|['’]ll\b|\?/i,INHAND='Do you have the new flapper in your hand?';
 const WHICH=/(^|[,.!?] *|\b(so|and|but|um|wait) )which\b[^.!?]*\?|what do you mean|where(['’]s| is) (it|that|the)\b/i;
 const AGAIN='Say start over once it is safe.';
-const OFF='The water is still off at the wall.';
+const OFF='The water is still off at the wall.',BLUR="That's fine. Don't touch anything until you can see it clearly.";
+// "No smoke" and "I don't smell gas" are fine. "No, I smell gas" and "it's not working, sparks came out" are not.
+const DENIED=/\b(no|not|without|never|cannot|(is|are|was|do|does|did|has|have|can)n['’]?t|nothing (is|was)|nothing['’]s)\s+((any|the|a|an|really|even|some|more|longer|smell|smelling|see|seeing|have|been|of|getting|signs?)\s+)*$/i;
+export const alarm=text=>stops.find(([re])=>[...text.matchAll(new RegExp(re.source,'gi'))].some(x=>!DENIED.test(text.slice(0,x.index))))?.[1]||null;
+const ELSE=/\b(something|anything) else\b|\b(another|(a )?different) (problem|thing|job|one)\b/i;
+// The same lines for a caller with no page open, who has nothing to tap.
+export const SPOKEN={
+ "Those answers don't fit anything I have a checked guide for. Tap a clue to change it, or tell me what looks different.":"Those answers don't fit anything I have a checked guide for. Tell me if one of them was wrong, or what looks different.",
+ 'Tell me what it looks like, or tap it on the page, so I know it is the right one.':'Tell me what it looks like, so I know it is the right one.',
+ 'No rush. Tap any clue to change it, or say yes when you are ready.':'No rush. Tell me if one of your answers was wrong, or say yes when you are ready.',
+ 'Tell me what you see, or tap the part you are on.':'Tell me what you see, or which part you are on.'};
 export class Brain{
  constructor(state){this.s=state||{v:0,repair:null,phase:'listen',clues:{},said:{},ask:null,cause:null,step:0,ready:false,slip:null,hits:[],out:[],tried:[],say:[],log:[]}}
  get r(){return repairs[this.s.repair]}
@@ -42,7 +52,7 @@ export class Brain{
  // choose the next question, or name the cause once only one is left and its key clue is known
  #next(lead=[],prefer,force){
   if(this.s.live)return this.#unplug(lead,{prefer,force});
-  const s=this.s,L=this.left();s.slip=null;s.which=false;s.unsure=0;
+  const s=this.s,L=this.left(),skips=s.skips||{};s.slip=null;s.which=false;s.unsure=0;s.blur=false;
   if(!L.length){s.phase='stuck';s.ask=null;s.cause=null;return this.#say(...lead,"Those answers don't fit anything I have a checked guide for. Tap a clue to change it, or tell me what looks different.")}
   const only=L.length===1?this.r.causes[L[0]]:null;
   if(only&&!force&&(!only.key||s.clues[only.key])){
@@ -50,7 +60,9 @@ export class Brain{
    return this.#say(...lead,only.because,'Shall we fix it?');
   }
   const useful=this.useful();if(only&&!useful.includes(only.key))useful.unshift(only.key);
-  s.ask=useful.includes(prefer)?prefer:useful[0];s.phase='ask';s.cause=null;
+  // A question they could not answer waits until the others are used up.
+  useful.sort((a,b)=>(skips[a]||0)-(skips[b]||0));
+  s.ask=useful.includes(prefer)&&!skips[prefer]?prefer:useful[0];s.phase='ask';s.cause=null;
   if(force&&this.r.clues[force])s.ask=force;
   if(!s.ask){s.phase='stuck';return this.#say(...lead,"I can't tell these apart safely, so I'll stop here.")}
   return this.#say(...lead,this.r.clues[s.ask].ask);
@@ -146,6 +158,7 @@ export class Brain{
    if(this.step.kind==='find')return this.#say('Tell me what it looks like, or tap it on the page, so I know it is the right one.',this.step.ask);
    return this.advance(who,lead)}
   if(s.phase==='paused')return this.resume();
+  if(s.blur){s.skips={};return this.#next(lead)}
   return this.#say(MENU);
  }
  no(who,lead=[]){
@@ -177,31 +190,36 @@ export class Brain{
   if(['ask','cause','stuck'].includes(s.phase)){const k=Object.keys(s.clues).pop();if(k){delete s.clues[k];delete s.said[k];s.cause=null;return this.#next(['Going back one.'],k)}}
   this.reset();return this.#say(MENU)}
  pause(){const s=this.s;if(s.phase!=='paused'){s.was=s.phase;s.phase='paused'}return this.#say("Okay, hands off. Say go on when you're ready.")}
- resume(){const s=this.s;if(s.phase==='paused'){s.phase=s.was;return s.phase==='hold'?this.#say(this.held):this.repeat()}return this.repeat()}
- repeat(){const s=this.s;if(s.phase==='stop')return this.#say(s.halt,AGAIN);if(s.phase==='hold')return this.speak();if(s.phase==='step')return s.slip?this.#say(this.step.not?.[s.slip]||null,this.part):this.#say(this.step.water==='on'&&s.shut?'First, turn the water back on at the wall.':null,this.line,this.step.ask);if(s.phase==='ask')return this.#say(this.r.clues[s.ask].ask);
+ resume(){const s=this.s;s.back=false;if(s.phase==='paused'){s.phase=s.was;return s.phase==='hold'?this.#say(this.held):this.repeat()}return this.repeat()}
+ repeat(){const s=this.s;if(s.phase==='stop')return this.#say(s.halt,AGAIN);if(s.phase==='hold')return this.step.swapTo?this.#say(this.held):this.speak();if(s.phase==='step')return s.slip?this.#say(this.step.not?.[s.slip]||null,this.part):this.#say(this.step.water==='on'&&s.shut?'First, turn the water back on at the wall.':null,this.line,this.step.ask);if(s.phase==='ask')return this.#say(this.r.clues[s.ask].ask);
   if(s.phase==='open')return this.#say(s.after?'Switch it off and unplug it again first.':this.r.open,this.r.openAsk);if(s.phase==='cause')return this.#say(this.r.causes[s.cause].because,'Shall we fix it?');return this.#say(s.repair?"Tell me what you see.":MENU)}
  why(lead=[]){const s=this.s;if(s.phase==='step')return this.#say(...(lead.length?lead:[this.step.why]),this.part);
   if(s.phase==='ask'){return this.#say(...(lead.length?lead:[this.r.clues[s.ask].why]),this.r.clues[s.ask].ask)}
   if(s.phase==='cause')return this.#say(this.r.causes[s.cause].because,'Shall we fix it?');return this.repeat()}
  // The phone call has moved into this page's session.
- joined(){return this.#say("You're joined to the page.",this.s.repair?this.repeat():"Tell me what's wrong.")}
+ joined(){const s=this.s;if(s.phase==='paused')s.phase=s.was;return this.#say("You're joined to the page.",this.s.repair?this.repeat():"Tell me what's wrong.")}
  // The same phone number calls again in the middle of a repair.
  get open(){return !!this.s.repair&&!['done','listen','stop','stuck'].includes(this.s.phase)}
  welcome(){const s=this.s;if(s.phase==='step'&&this.step.wait)return this.#say('Welcome back.',this.part);
   if(s.phase==='hold'&&this.step.swapTo){s.asked=true;return this.#say('Welcome back.',INHAND)}
-  if(s.phase!=='paused'){s.was=s.phase;s.phase='paused'}return this.#say(`Welcome back. We were on the ${this.r.name.toLowerCase()}. Say go on to pick up there, or start over for something else.`)}
+  if(s.phase!=='paused'){s.was=s.phase;s.phase='paused'}s.back=true;return this.#say(`Welcome back. We were on the ${this.r.name.toLowerCase()}. Say go on to pick up there, or start over for something else.`)}
  tell(...lines){return this.#say(...lines,this.lastAsk())}
- // They cannot tell. Say what to look for once, then try a different question.
- unsure(){const s=this.s;if(s.phase!=='ask')return this.why();const k=s.ask;s.unsure=(s.unsure||0)+1;if(s.unsure<2)return this.#say(this.r.clues[k].tell,this.r.clues[k].ask);
-  const other=this.useful().find(x=>x!==k);s.unsure=0;if(other){s.ask=other;return this.#say("That's fine, we'll come at it another way.",this.r.clues[other].ask)}
-  return this.#say("That's fine. Don't touch anything until you can see it clearly.",this.r.clues[k].ask)}
+ // They cannot tell. Say what to look for once, then try the other questions. Each one gets a second chance, and then we stop asking.
+ unsure(){const s=this.s;if(s.phase!=='ask')return this.lost();const k=s.ask,skips=s.skips||={};s.unsure=(s.unsure||0)+1;
+  if(!skips[k]&&s.unsure<2)return this.#say(this.r.clues[k].tell,this.r.clues[k].ask);
+  s.unsure=0;skips[k]=(skips[k]||0)+1;const n=x=>skips[x]||0,open=this.useful().filter(x=>n(x)<2).sort((a,b)=>n(a)-n(b)),other=open.find(x=>x!==k);
+  if(other){s.ask=other;return this.#say("That's fine, we'll come at it another way.",this.r.clues[other].ask)}
+  if(n(k)<2)return this.#say(BLUR,this.r.clues[k].ask);
+  s.phase='stuck';s.ask=null;s.blur=true;return this.#say(BLUR,'Say go on when you can, or start over for something else.')}
+ // Unsure in the middle of a step: the reason first, then the step again, then a rest. Never the same words three times.
+ lost(){const s=this.s,id=this.stepId||s.phase,n=s.lost?.id===id?s.lost.n+1:1;s.lost={id,n};if(s.phase!=='step'||n<2)return this.why();if(n<3)return this.repeat();s.lost=null;return this.pause()}
  // Changing an answer opens the question again. It never assumes the opposite.
  reopen(id,who){const s=this.s;if(!s.clues[id]||s.phase==='stop')return null;s.redo={id,value:s.clues[id]};delete s.clues[id];delete s.said[id];s.tried=[];s.cause=null;this.#note(who,'redo',{id});return this.#next(["Let's look at that one again."],null,id)}
  stop(text){this.s.halt=text;this.s.phase='stop';this.s.cause=null;this.s.ask=null;return this.#say(text)}
  // One finished sentence from the caller, already read by the AI (or by the plain word matcher).
  hear(text,m,who='caller'){
   const s=this.s;this.#note(who,'said',{text});
-  for(const [re,line] of stops)if(re.test(text)&&!/\b(no|not|isn't|without)\b[^.]{0,12}$/i.test(text.slice(0,text.search(re))))return this.stop(line);
+  const danger=alarm(text);if(danger)return this.stop(danger);
   if(m.intent==='danger')return this.stop('Stop there. That sounds unsafe, and I only guide low-risk jobs. Please call someone qualified.');
   if(RESTART.test(text)&&!NOT.test(text)){this.reset();return repairs[m.repair]&&m.repair!==s.repair?this.start(m.repair,who):this.#say(MENU)}
   if(s.phase==='stop')return this.repeat();
@@ -209,7 +227,13 @@ export class Brain{
   // "Hang on, which tube do you mean?" is a question about ours, so say how to tell instead of asking it again.
   if(s.phase==='ask'&&!m.clues?.length&&WHICH.test(text))return this.#say(this.r.clues[s.ask].tell,this.r.clues[s.ask].ask);
   if(m.intent==='stop'&&!m.clues?.length&&!m.touching)return s.repair?this.pause():this.#say(...lead,MENU); // nothing to pause yet
-  if(s.phase==='paused'&&!(m.repair&&m.repair!==s.repair))return ['go','yes','done','repeat'].includes(m.intent)?this.resume():this.#say("I'm still here. Say go on when you're ready.");
+  // Paused is a rest, not a trap: news about the repair wakes it, and so does describing it again after calling back.
+  if(s.phase==='paused'&&!(m.repair&&m.repair!==s.repair)){
+   if(ELSE.test(text)&&!NOT.test(text)){this.reset();return this.#say(MENU)}
+   const news=m.touching&&s.was==='step'||m.clues?.some(c=>this.r.clues[c.id]&&s.clues[c.id]!==c.value);
+   if(news){s.phase=s.was;s.back=false}
+   else if(['go','yes','done','repeat'].includes(m.intent)||m.clues?.length||s.back&&m.intent==='describe')return this.resume();
+   else return this.#say("I'm still here. Say go on when you're ready.",'Or say start over for something else.')}
   if(m.intent==='other'&&(!m.repair||!s.repair)&&!m.clues?.length&&!m.touching)return this.#say(NONE,s.repair?this.lastAsk():MENU);
   if(m.repair&&m.repair!==s.repair){
    if(!repairs[m.repair])return this.#say(NONE,MENU);
@@ -245,7 +269,7 @@ export class Brain{
   if(m.touching&&s.phase==='step'&&!(m.touching===this.step.part&&this.step.kind!=='find'&&!s.slip&&['yes','done','no','worse','same'].includes(m.intent))){const x=this.touch(m.touching,who,lead);if(x)return x}
   if(m.intent==='why')return this.why(lead);
   if(s.phase==='ask'&&['unclear','answer','describe','different'].includes(m.intent)&&(UNSURE.test(text)||/can['’]?t see|i guess/i.test(text)))return this.unsure();
-  if(['step','open'].includes(s.phase)&&!m.touching&&['yes','done','answer','unclear'].includes(m.intent)&&UNSURE.test(text))return this.why();
+  if(['step','open'].includes(s.phase)&&!m.touching&&['yes','done','answer','unclear'].includes(m.intent)&&UNSURE.test(text))return this.lost();
   // Unplugged has to be said plainly. "It is not unplugged" never counts, whatever the reader made of it.
   if(s.phase==='open'&&['yes','done'].includes(m.intent)&&NOT.test(text)&&!/^\W*(yes|yeah|yep)\b/i.test(text))return this.no(who);
   if(s.phase==='hold'&&this.step.swapTo&&['yes','done','go','answer','describe','unclear'].includes(m.intent)&&!NOT.test(text)&&!LATER.test(text)){
@@ -259,7 +283,7 @@ export class Brain{
   if(m.intent==='same')return this.same(who,lead);
   if(m.intent==='yes'||m.intent==='done')return this.yes(who,lead);
   if(m.intent==='no')return this.no(who,lead);
-  if(m.intent==='go')return s.phase==='cause'?this.yes(who,lead):this.repeat();
+  if(m.intent==='go')return s.phase==='cause'||s.blur?this.yes(who,lead):this.repeat();
   return this.#say(...(lead.length?lead:["I didn't catch that."]),this.lastAsk());
  }
  // Do their words name what this step asks them to see, beyond the part itself?

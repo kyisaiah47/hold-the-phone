@@ -53,14 +53,17 @@ export default {
    return json({ok:true});
   }
   if(p==='/api/today'){const t=await meter(env).total();return json({paid:env.PAID_AI==='on',used:+t.usd.toFixed(3),limit:+env.DAY_USD,each:+env.VISITOR_USD,free:Math.round(t.units),freeLimit:+env.FREE_DAY,freeEach:+env.FREE_VISITOR})}
-  if(['/relay','/voice/start','/trial','/trial/shoe'].includes(p)){
+  if(['/relay','/voice/start','/voice/end','/trial','/trial/shoe'].includes(p)){
    if(!env.TWILIO_AUTH_TOKEN)return new Response('Phone line is off',{status:503});
    const deny=()=>new Response('Rejected',{status:403});
    try{
     if(p==='/relay'){if(req.headers.get('Upgrade')!=='websocket'||!await signed(req,env,req.url.replace(/^http/,'ws')))return deny();return relay(req,env,ctx)}
     if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))return deny();
     const f=await signed(req,env);if(!f?.CallSid)return deny();
-    if(p==='/voice/start')return xml(`<Connect><ConversationRelay url="wss://${u.host}/relay" interruptible="any" preemptible="true" dtmfDetection="true" reportInputDuringAgentSpeech="dtmf" applicationReconnect="true" hints="${esc(HINTS)}"/></Connect>`);
+    // Twilio asks this when the live session is over. If it failed, connect once more; the caller's place is kept.
+    const again=p==='/voice/end';if(again&&f.SessionStatus!=='failed')return xml('<Hangup/>');
+    if(again&&u.searchParams.get('again'))return xml("<Say>I can't hold the line right now. Leave the repair as it is, and call back in a few minutes.</Say><Hangup/>");
+    if(p==='/voice/start'||again)return xml(`${again?'<Say>The line dropped for a moment. I kept our place.</Say>':''}<Connect action="https://${u.host}/voice/end${again?'?again=1':''}" method="POST"><ConversationRelay url="wss://${u.host}/relay" interruptible="any" preemptible="true" dtmfDetection="true" reportInputDuringAgentSpeech="dtmf" applicationReconnect="true" hints="${esc(HINTS)}"/></Connect>`);
     if(p==='/trial/shoe')return trial(req);
     // Trial accounts cannot open a live socket, so this route takes turns: listen, think, speak.
     let code=u.searchParams.get('code');const first=!code;if(first)code=await fresh(env,'phone'+f.CallSid.slice(-8));
