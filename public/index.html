@@ -12,10 +12,10 @@
     <p>Something broken? Show us the part that’s giving you trouble.</p>
     <div class="sheet">
       <button id="start">Start camera</button>
-      <div class="code">When you see the part<b>Tap to circle it.</b></div>
+      <div class="code">When you see the part<b>Name the part.</b></div>
       <button id="choose">Use a photo instead</button>
       <input type="file" accept="image/*" hidden>
-      <div id="note" role="status">Camera preview only. Pictures stay on this device. Calls and AI help are off.</div>
+      <div id="note" role="status">Pictures stay on this device. Find a part by name or tap to mark it. Calls are off.</div>
     </div>
   </section>
   <section id="preview" hidden>
@@ -28,6 +28,11 @@
     <div class="sheet">
       <h2 aria-live="polite"></h2>
       <p id="hint"></p>
+      <form id="search">
+        <label for="part">What should I circle?</label>
+        <div><input id="part" type="text" placeholder="e.g. bike seat" maxlength="60" autocomplete="off" required><button id="find">Find it</button></div>
+        <small>First use downloads about 180 MB. Try Wi-Fi.</small>
+      </form>
       <button id="mark"></button>
     </div>
   </section>

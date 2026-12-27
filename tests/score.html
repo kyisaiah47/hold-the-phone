@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Part location test</title>
+<button>Run local test</button><pre></pre>
+<script type="module">
+import {findPart} from '../public/engine/find.js';
+const out=document.querySelector('pre');
+document.querySelector('button').onclick=async function(){
+  this.disabled=true;
+  try {
+    const data=await (await fetch('local/set.json')).json();
+    for(const [id,name,boxes] of [...data,...data.slice(0,3).map(([id])=>[id,'microwave dial',[]])]){
+      const image=new Image();
+      image.src='local/'+id+'.jpg';
+      await image.decode();
+      const canvas=document.createElement('canvas');
+      canvas.width=image.width;
+      canvas.height=image.height;
+      canvas.getContext('2d').drawImage(image,0,0);
+      const start=performance.now();
+      const point=await findPart(canvas,name);
+      const hit=point && boxes.some(([x,y,w,h])=>point.x>=x&&point.x<=x+w&&point.y>=y&&point.y<=y+h);
+      const status=!point?'declined':hit?'hit':'miss';
+      out.textContent+=JSON.stringify({id,name,status,point,ms:Math.round(performance.now()-start)})+'\n';
+    }
+  } catch(err){out.textContent+=err.message;}
+  finally {this.disabled=false;}
+};
+</script>

@@ -21,3 +21,14 @@ svg{fill:none;stroke-linecap:round;stroke-linejoin:round}
 h2{font-size:min(10cqw,4.62cqh);font-weight:800;line-height:1.04;letter-spacing:-.015em}
 #hint{margin:1.4cqh 0 2cqh;color:#5a6684;font-size:clamp(16px,2.37cqh,20px);font-weight:500}
 @container (height < 700px){h1{top:5%}#intro p{top:35%}#intro .sheet{height:54%}.code{font-size:16px}#intro p{font-size:18px}}
+#frame{bottom:42%}
+#preview .sheet{height:43%;padding-top:2.5cqh}
+#search label{font-size:18px;font-weight:700}
+#search div{display:flex;gap:8px;margin:7px 0}
+#part{font:500 18px Gabarito,system-ui;min-width:0;flex:1;border:2px solid #9baac0;border-radius:16px;padding:10px}
+#find{border-radius:16px;padding:0 18px;color:white;background:#1557ff;font-size:18px}
+#find:disabled{background:#5a6684}
+small{font-size:15px;color:#5a6684}
+#search:not([hidden])+#mark{background:none;color:#1557ff;text-decoration:underline;font-size:17px;padding:0}
+#hint{margin:1cqh 0 1.5cqh}
+@container (height < 700px){#preview .sheet{height:50%}#frame{bottom:49%}}

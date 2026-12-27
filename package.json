@@ -1,0 +1,23 @@
+{
+  "name": "hold-the-phone",
+  "version": "1.0.0",
+  "description": "[Camera preview](https://hold-the-phone-staging.kyisaiah47.workers.dev/)",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kyisaiah47/hold-the-phone.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/kyisaiah47/hold-the-phone/issues"
+  },
+  "homepage": "https://github.com/kyisaiah47/hold-the-phone#readme",
+  "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
+    "esbuild": "^0.25.12"
+  }
+}

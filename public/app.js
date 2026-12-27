@@ -2,7 +2,7 @@
 const $ = selector => document.querySelector(selector);
 const video = $('video'), canvas = $('canvas'), frame = $('#frame');
 const note = $('#note'), original = note.textContent;
-let stream, point, request = 0;
+let stream, point, request = 0, finding = false;
 function stop() {
   stream?.getTracks().forEach(track => track.stop());
   stream = null;
@@ -10,6 +10,8 @@ function stop() {
 }
 function closePreview(message = original) {
   request++;
+  finding = false;
+  $('#part').value = '';
   stop();
   canvas.width = canvas.height = 0;
   point = null;
@@ -24,9 +26,12 @@ function show() {
   $('#preview').hidden = false;
   video.hidden = !stream;
   canvas.hidden = !!stream;
-  $('h2').textContent = point ? 'Is this the part?' : 'Tap the part.';
-  $('#hint').textContent = point ? 'Tap again to move the circle.' : 'Tap the picture to mark a spot, or use the button to circle the center.';
+  $('h2').textContent = point ? 'Is this the part?' : 'Find a part.';
+  $('#hint').textContent = point ? 'Tap again to move the circle.' : 'Name it below or tap the picture.';
+  $('#search').hidden = !!point;
   $('#mark').textContent = point ? 'Start over' : 'Circle the center';
+  $('#find').disabled = finding;
+  $('#part').disabled = finding;
   draw();
 }
 $('#start').onclick = async () => {
@@ -45,7 +50,7 @@ $('#start').onclick = async () => {
     if (id === request && !point) closePreview('Camera unavailable. Allow camera access or choose a photo.');
   }
 };
-$('#choose').onclick = () => { closePreview(); $('input').click(); };
+$('#choose').onclick = () => { closePreview(); $('input[type=file]').click(); };
 function freeze(source, width, height) {
   const ratio = Math.min(1, 2048 / Math.max(width,height));
   canvas.width = Math.round(width * ratio);
@@ -53,7 +58,7 @@ function freeze(source, width, height) {
   canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
   stop();
 }
-$('input').onchange = async event => {
+$('input[type=file]').onchange = async event => {
   const file = event.target.files[0];
   event.target.value = '';
   if (!file) return;
@@ -80,6 +85,7 @@ function mark(x,y) {
   if (stream && !video.videoWidth) return;
   const b = bounds();
   if (x<b.x || x>b.x+b.w || y<b.y || y>b.y+b.h) return;
+  if (finding) { request++; finding=false; }
   point = [(x-b.x)/b.w,(y-b.y)/b.h];
   if (stream) freeze(video,video.videoWidth,video.videoHeight);
   show();
@@ -104,3 +110,34 @@ $('#close').onclick = () => closePreview();
 new ResizeObserver(draw).observe(frame);
 addEventListener('pagehide',()=>closePreview());
 document.addEventListener('visibilitychange',()=>{if(document.hidden && (stream || $('#start').disabled)) closePreview();});
+
+$('#search').onsubmit = async event => {
+  event.preventDefault();
+  const name = $('#part').value.trim();
+  if (!name || finding || point) return;
+  if (stream && !video.videoWidth) {
+    $('#hint').textContent='Wait for the picture, then try again.';
+    return;
+  }
+  if (stream) freeze(video,video.videoWidth,video.videoHeight);
+  const id = ++request;
+  finding = true;
+  show();
+  const update = text => { if (id === request) $('#hint').textContent=text; };
+  update('Opening the image model…');
+  try {
+    const {findPart} = await import('./engine/find.js');
+    if (id !== request) return;
+    const match = await findPart(canvas,name,n=>update(n===100?'Looking for the part…':'Loading model '+n+'%'));
+    if (id !== request) return;
+    finding = false;
+    if (match) point = [match.x,match.y];
+    show();
+    update(match ? 'This is a guess. Tap the picture to correct it.' : 'I’m unsure. Try another name or tap the part.');
+  } catch {
+    if (id !== request) return;
+    finding = false;
+    show();
+    update('Model unavailable. Tap the part to mark it.');
+  }
+};

@@ -1,3 +1,7 @@
 .wrangler/
 .env*
 node_modules/
+
+.check/
+public/engine/
+tests/local/
