@@ -5,3 +5,4 @@ node_modules/
 .check/
 public/engine/
 tests/local/
+.dev.vars*

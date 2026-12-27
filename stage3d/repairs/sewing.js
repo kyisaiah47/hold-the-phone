@@ -9,7 +9,7 @@ const views={
  under:[0,-6,-23,90,66,65,-61]
 }
 const steps={'foot-up':'foot',rethread:'discs','pull-test':'foot','wheel-up':'lever',
- 'lever-thread':'lever','bobbin-find':'bobbin','bobbin-turn':'bobbin','bobbin-slot':'bobbin',
+ 'lever-thread':'lever','bobbin-kind':'bobbin','bobbin-find':'bobbin','bobbin-turn':'bobbin','bobbin-slot':'bobbin',
  'sew-test':'under',trace:'under'}
 
 export function build(ctx){
@@ -635,7 +635,7 @@ export function build(ctx){
    bed.visible=below<1
    const uncover=mistaken?tween(progress,.25,.49):+inspect
    fabric.visible=uncover<1
-   lid.visible=!inspect||id==='bobbin-find'
+   lid.visible=!inspect||id==='bobbin-find'||id==='bobbin-kind'
    bobThread.visible=inspect||mistaken
    contact.visible=ambient.visible=!uncover&&bed.visible
    if(uncover<1)fade(fabric,uncover)

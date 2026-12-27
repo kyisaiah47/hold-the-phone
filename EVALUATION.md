@@ -1,4 +1,79 @@
-# What would make the line worth calling?
+# Test results
+
+Last run: December 27, 2026, on the [staging site](https://hold-the-phone-staging.kyisaiah47.workers.dev/) unless noted. Older results are further down.
+
+**Short version:** the repairs work start to finish by browser voice. No real phone call has been made, and nobody outside the project has done a real repair with it.
+
+## Current results
+
+| Test | Result |
+|---|---|
+| Rule tests, `npm test` | 43 of 43 passed |
+| Full voice repairs, computer voice, staging: toilet and sewing machine | 2 of 2 clean, on the build before the last small fix |
+| Full voice repair, computer voice, cabinet | Failed on staging, then fixed. 2 of 2 clean after the fix, **on the local copy only** |
+| Cabinet again on staging after the fix | 3 runs cut short when the test computer hit the daily limit of 30 cents per visitor. Not yet confirmed there |
+| Time from end of speech to reply, per repair | Middle value 1.5 to 1.7 s. Slowest single reply 3.5 s |
+| Time to stop talking when interrupted | About 0.23 s after the caller starts, one interruption per run, 2 runs |
+| Every step of all 11 causes, right and wrong way, local | 11 of 11 clean, half at desktop size and half at phone size |
+| Every screen checked for overlaps | 17 desktop and 18 phone screens, none overlap |
+| README demo replayed line by line | 5 of 5 |
+| Simulated Twilio connection, local | 30 of 30 passed, including a check that we send only message types Twilio accepts. This is not a call |
+| Understanding our own 92 sentences | 89 of 92 on the last run |
+| Understanding 60 held-out sentences | 59 of 60, and 57 in a run before it. Not rerun after the last two rule changes |
+| Understanding 30 slips and mumbles | 27 of 30. Not rerun after the last two rule changes |
+
+The voice scripts include an interruption, a changed answer and a wrong part. The callers are computer voices with clean sound, so expect worse results in a noisy bathroom.
+
+## What still fails
+
+- "Is it the plastic knob thing right on top of the filler?" is answered, but the step does not move on.
+- "Doesn't lean any more but it pokes out" gets one question too many.
+- "Okay the hose is up in the air now" repeats the clip step. It is safe but annoying.
+- "Nah, leave it for now" pauses when the caller meant only that part.
+- Three of the 30 slips are misread.
+- The slowest sentence in the reading test took 6.7 s.
+
+**About the 60 held-out sentences:** the first run scored 58. We then fixed rules after seeing the misses, so later scores are no longer a clean blind test.
+
+## Failures found by voice and fixed
+
+First voice runs on December 27 failed after the rule tests had passed: four bad replies in the toilet repair, four in sewing and two in the cabinet.
+
+- "Done, it's clipped on" was taken as a changed answer and reopened the diagnosis. Progress on a step now counts as progress.
+- After a wrong part, describing the right thread path wasn't recognised. It is now.
+- On staging, "Yes, there's a little spiral on it" was heard as naming the screw, so the step repeated. The next line, "it got worse", then counted as a no and opened the wrong branch. Both are fixed.
+- An earlier note here gave a negative reply time after an interruption. The test was counting the old sentence. It now waits for a new one.
+- In the cabinet script, "nearly flush" was unclear and the app fairly asked to keep going. We changed that test line, not the app.
+
+## Not tested
+
+- A real call, a live ConversationRelay connection, or a dropped call that rejoins
+- Real people, strong accents, or real room noise
+- The models beside every brand of toilet, hinge or machine
+
+## Review rounds
+
+Seven rounds by fresh AI reviewers. Round seven gave 25 of 50: Technology 4, Design 6, Impact 5, Idea 8, Presentation 2. No round has scored the version after these fixes.
+
+Round seven found, and we then fixed:
+
+- After the sewing test, going back or changing an answer could return to the needle with the plug still in. The app now waits for the machine to be unplugged.
+- The phone connection sent a message type Twilio does not accept.
+- Front loading machines now stop before the bobbin steps.
+- A toilet valve that turns the other way now ends with the screw put back, instead of eight turns in reverse.
+- The flapper steps now say to unclip the chain, as the model shows.
+
+Still open: nobody can call it on a real number, and the full film is about four minutes while judges need only watch three.
+
+See [how we compare with past winners](COMPARE.md).
+
+---
+
+# Earlier tests, kept as history
+
+These cover earlier versions with photo matching and different guides. Where they disagree with the results above, the results above are current. In particular, the page and the call now share one session.
+
+## What would make the line worth calling?
 
 A caller has both hands busy and two similar parts in view. Can they interrupt, correct a mistake and finish a low-risk task without guessing which part the agent means?
 

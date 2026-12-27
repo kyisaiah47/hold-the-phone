@@ -405,9 +405,9 @@ export function build(ctx){
       break
     case 'drain':s.closed=1;flush(s,t,0,bad);break
     case 'seat-size':
-      s.closed=1;s.level=4;s.angle=1.18*a;s.size=1+(bad?.5*b:0);s.detached=a;break
+      s.closed=1;s.level=4;s.angle=1.18;s.size=1+(bad?.5*b:0);s.detached=1;break
     case 'seat-clean':
-      s.closed=1;s.level=4;s.angle=bad?1.16*(1-tween(t,0,.55)+tween(t,2.72,3.52)):1.16
+      s.closed=1;s.level=4;s.angle=bad?1.16*(1-tween(t,0,.55)+tween(t,2.72,3.52)):1.16*tween(t,.1,.5)
       s.detached=1;s.dirty=bad?1:1-tween(t,.4,2.83);s.wipe=tween(t,.21,3.02);break
     case 'flap-hook':
       s.closed=1;s.level=bad?4+24*c:4;s.angle=1.03*(1-c)+(bad?.23*c:0)

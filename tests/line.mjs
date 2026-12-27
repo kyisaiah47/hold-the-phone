@@ -6,7 +6,10 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const until=async(f,ms=15000)=>{const s=Date.now();while(Date.now()-s<ms){const x=f();if(x)return x;await wait(25)}return null};
 const newRoom=async()=>(await (await fetch(url+'/api/room',{method:'POST'})).json()).code;
 const page=async code=>{const w=new WebSocket(`${ws}/api/room/${code}?role=page`,{origin:url}),p={w,send:m=>w.send(JSON.stringify(m)),all:[]};w.on('message',d=>{const m=JSON.parse(d);p.all.push(m);if(m.type==='state')p.s=m});w.on('error',e=>p.err=e.message);await until(()=>p.s||p.err);return p};
-const call=async()=>{const u=ws+'/relay',w=new WebSocket(u,{headers:{'X-Twilio-Signature':sign(T,u,{})}}),p={w,heard:[],send:m=>w.send(JSON.stringify(m))};w.on('message',d=>{const m=JSON.parse(d);if(m.type==='text')p.heard.push(m.token)});await new Promise((r,j)=>{w.on('open',r);w.on('error',j)});p.send({type:'setup',from:'+15005550006'});await until(()=>p.heard.length);return p};
+// The only messages Twilio accepts from us (error 64107 otherwise).
+const odd=[],allow={text:['token','last','lang','interruptible','preemptible'],play:['source','loop','preemptible','interruptible'],sendDigits:['digits'],language:['ttsLanguage','transcriptionLanguage'],end:['handoffData']};
+const legal=m=>allow[m.type]&&Object.keys(m).every(k=>k==='type'||allow[m.type].includes(k));
+const call=async()=>{const u=ws+'/relay',w=new WebSocket(u,{headers:{'X-Twilio-Signature':sign(T,u,{})}}),p={w,heard:[],send:m=>w.send(JSON.stringify(m))};w.on('message',d=>{const m=JSON.parse(d);if(!legal(m))odd.push(String(d).slice(0,160));if(m.type==='text')p.heard.push(m.token)});await new Promise((r,j)=>{w.on('open',r);w.on('error',j)});p.send({type:'setup',from:'+15005550006'});await until(()=>p.heard.length);return p};
 const says=async(c,voicePrompt,re,ms)=>{const n=c.heard.length;c.send({type:'prompt',voicePrompt,last:true});return until(()=>re.test(c.heard.slice(n).join(' ')),ms)};
 const refused=(u,h={})=>new Promise(r=>{const w=new WebSocket(u,{headers:h});w.on('unexpected-response',(q,s)=>r(s.statusCode));w.on('open',()=>r(0));w.on('error',()=>{})});
 await Promise.all([
@@ -34,4 +37,5 @@ await Promise.all([
  let x=await post(url+'/trial');t('trial greets',/AI helper/.test(x));const code=await newRoom(),p=await page(code);x=await post(next(x),{Digits:code});t('trial joins by keypad',/joined to the page/.test(x));
  const s=Date.now();x=await post(next(x),{SpeechResult:'my toilet keeps running and water is pouring into the tall tube'});t(`trial turn moves the page (${Date.now()-s} ms)`,await until(()=>p.s.repair==='toilet'));t('trial speaks the next line',/<Say>/.test(x)&&!/undefined/.test(x));p.w.close();
  x=await post(url+'/voice/start');t('live call markup',/ConversationRelay/.test(x));})()]).catch(e=>{bad++;console.log('FAIL crash',e.message)});
+t('only messages Twilio accepts were sent'+(odd.length?': '+odd[0]:''),!odd.length);
 console.log(`${ok} passed, ${bad} failed`);process.exit(bad?1:0);

@@ -26,14 +26,14 @@ try{await p.goto(url);await p.waitForTimeout(film?3500:1500);if(film){t0=Date.no
   if(L.tap){await idle();await p.click(L.tap);await p.waitForTimeout(500);continue}
   if(L.cut){await p.waitForFunction(()=>document.querySelector('#bar').dataset.mode==='speak',null,{timeout:9000});await p.waitForTimeout(L.cut)}else await idle(film?800:400);
   const was=await state(),end=await p.evaluate(([b,t])=>window.__say(b,t),[readFileSync(clip(L.say)).toString('base64'),L.say]);
-  await p.waitForFunction(n=>window.__t.out.length>n,was.n,{timeout:15000}).catch(()=>{throw Error('no answer to: '+L.say)});
-  await p.waitForTimeout(350);const now=await state(),o=await p.evaluate(n=>window.__t.out.slice(n).map(x=>x.at),was.n),cutAt=L.cut?await p.evaluate(()=>window.__t.out.some(x=>x.cut)):null;
-  const ok=(!L.want||L.want.test(now.say+' '+now.phase))&&(!L.phase||L.phase===now.phase);rows.push({said:L.say,heard:now.you,answer:now.say,ms:(o[0]??0)-end,ok,how:`${read?.model} ${read?.ms} ms${read?.early?' early':''}`});if(!ok)bad.push(`"${L.say}" gave "${now.say}" (${now.phase})`);if(L.cut&&!cutAt)bad.push('did not stop talking when cut off');
+  await p.waitForFunction(end=>window.__t.out.some(x=>x.at>end),end,{timeout:15000}).catch(()=>{throw Error('no answer to: '+L.say)});
+  await p.waitForTimeout(350);const now=await state(),o=await p.evaluate(n=>window.__t.out.filter(x=>x.at>n).map(x=>x.at),end),cutAt=L.cut?await p.evaluate(()=>{const T=window.__t,q=T.caller.at(-1),o=T.out.find(x=>x.cut&&x.at<q.at+q.len*1000&&x.at+x.cut*1000>q.at);return o?Math.round(o.at+o.cut*1000-q.at):null}):null;
+  const ok=(!L.want||L.want.test(now.say+' '+now.phase))&&(!L.phase||L.phase===now.phase);rows.push({said:L.say,heard:now.you,answer:now.say,ms:(o[0]??0)-end,ok,cutAfter:cutAt,how:`${read?.model} ${read?.ms} ms${read?.early?' early':''}`});if(!ok)bad.push(`"${L.say}" gave "${now.say}" (${now.phase})`);if(L.cut&&cutAt===null)bad.push('did not stop talking when cut off');
   if(process.env.STILLS)await p.screenshot({path:`${out}/${name}-${size}-${rows.length}.png`})}
  await idle(film?1800:300)}catch(e){bad.push('stopped: '+e.message.split('\n')[0])}
 const T=await p.evaluate(()=>window.__t).catch(()=>null);if(film){await cdp.send('Page.stopScreencast');}
 await b.close();
-for(const r of rows)console.log(r.ok?'ok ':'BAD',String(r.ms).padStart(5)+' ms |',r.said,'| heard:',r.heard,'| '+r.answer?.slice(0,130),'|',r.how);
+for(const r of rows)console.log(r.ok?'ok ':'BAD',String(r.ms).padStart(5)+' ms |',r.said,'| heard:',r.heard,'| '+r.answer?.slice(0,130),'|',r.how,r.cutAfter?`| stopped talking ${r.cutAfter} ms after the caller began`:'');
 const m=rows.map(r=>r.ms).filter(x=>x>0).sort((a,b)=>a-b);console.log(name,size,'median reply',m[m.length>>1],'ms, slowest',m.at(-1),'ms;',bad.length?'\n  '+bad.join('\n  '):'clean');
 writeFileSync(`${out}/${name}-${size}.json`,JSON.stringify({rows,bad,noise},null,1));
 if(film&&T){const R=24000,end=Date.now(),mix=new Float32Array(Math.ceil((end-t0)/1000*R)+R);const add=(at,x,rate,len,g)=>{const o=Math.round((at-t0)/1000*R),n=Math.floor(len*R);for(let i=0;i<n;i++){const k=i*rate/R,a=x[k|0];if(a===undefined||o+i<0||o+i>=mix.length)continue;mix[o+i]+=a/32768*g*Math.min(1,(n-i)/200)}};

@@ -65,7 +65,7 @@ export class Room extends DurableObject{
    if(!this.ears||this.ears.dead)this.listen(ws);if(this.ears.sec>60)this.spend(this.ears.cost());this.ears.sound(raw);return}
   if(raw.length>4000)return;let m;try{m=JSON.parse(raw)}catch{return}
   if(role==='page')return this.page(m);
-  if(m.type==='setup'){this.ai=await this.allowed();ws.send(JSON.stringify({type:'info',ai:this.ai}));if(role==='talk'&&this.ai&&this.env.OPENAI_API_KEY)this.listen(ws);this.cast();if(m.quiet)return;return this.act(async()=>{this.brain.s.say.length||this.brain.hello();this.say()})}
+  if(m.type==='setup'){this.ai=await this.allowed();if(role==='talk')ws.send(JSON.stringify({type:'info',ai:this.ai}));if(role==='talk'&&this.ai&&this.env.OPENAI_API_KEY)this.listen(ws);this.cast();if(m.quiet)return;return this.act(async()=>{this.brain.s.say.length||this.brain.hello();this.say()})}
   if(m.type==='lull')return this.ears?.lull();
   if(m.type==='commit'){if(!this.ears?.commit(m.more!==false))this.cast({type:'hearing',text:''});return}
   if(m.type==='prompt'&&m.last!==false)return this.heard(String(m.voicePrompt||'').trim());

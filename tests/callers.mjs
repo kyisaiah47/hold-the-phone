@@ -2,7 +2,7 @@
 export const scripts={
  toilet:[
   {say:"Hi, um, my toilet keeps running. It just never stops."},
-  {cut:1500,say:"Hang on, hang on. Which tube do you mean?"},
+  {cut:1500,say:"Hang on, hang on. Which tube do you mean?",want:/thick tube/i},
   {say:"Oh okay. No, the water is well below the top of it.",want:/hose/i},
   {say:"No, that hose is clipped up at the top.",want:/chain/i},
   {say:"Yeah, the chain is pulled really tight.",phase:'cause'},
