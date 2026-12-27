@@ -1,0 +1,92 @@
+[
+ [
+  437224,
+  "chair:back",
+  "chair back"
+ ],
+ [
+  47570,
+  "chair:seat",
+  "chair seat"
+ ],
+ [
+  162427,
+  "laptop_computer:screen",
+  "laptop screen"
+ ],
+ [
+  25994,
+  "laptop_computer:keyboard",
+  "laptop keyboard"
+ ],
+ [
+  518075,
+  "bottle:neck",
+  "bottle neck"
+ ],
+ [
+  543468,
+  "bottle:body",
+  "bottle body"
+ ],
+ [
+  400456,
+  "car_(automobile):wheel",
+  "car wheel"
+ ],
+ [
+  270789,
+  "car_(automobile):windshield",
+  "car windshield"
+ ],
+ [
+  496980,
+  "shoe:lace",
+  "shoe lace"
+ ],
+ [
+  75576,
+  "shoe:outsole",
+  "shoe outsole"
+ ],
+ [
+  239697,
+  "bench:seat",
+  "bench seat"
+ ],
+ [
+  67634,
+  "bench:back",
+  "bench back"
+ ],
+ [
+  437224,
+  null,
+  "microwave dial"
+ ],
+ [
+  162427,
+  null,
+  "microwave dial"
+ ],
+ [
+  518075,
+  null,
+  "microwave dial"
+ ],
+ [
+  400456,
+  null,
+  "microwave dial"
+ ],
+ [
+  496980,
+  null,
+  "microwave dial"
+ ],
+ [
+  239697,
+  null,
+  "microwave dial"
+ ]
+]
