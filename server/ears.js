@@ -41,7 +41,7 @@ export class FreeEars{
   // One reading in ten or so gets stuck in a queue, so a second one starts if the first is slow or fails. The first to finish wins.
   return new Promise((ok,no)=>{let left=2,twice=false;const lost=()=>{if(!--left){done();no(Error('words came late'))}},done=()=>{clearTimeout(late);clearTimeout(end)};
    const again=()=>{if(twice)return;twice=true;this.used+=size/48000*UNITS;go().then(yes,lost)},yes=t=>{done();ok(t)};
-   const late=setTimeout(again,2500),end=setTimeout(()=>no(Error('words came late')),9000);go().then(yes,()=>{lost();again()})});
+   const late=setTimeout(again,1800),end=setTimeout(()=>no(Error('words came late')),9000);go().then(yes,()=>{lost();again()})});
  }
  lull(){if(this.fresh<.3)return;const run=this.run=this.#read();run.then(t=>{if(this.run===run&&t)this.on('partial',t)},()=>{})}
  // The last pause has usually been read already, so the sentence is often ready before they have finished waiting.

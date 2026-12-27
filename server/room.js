@@ -19,7 +19,7 @@ export class Room extends DurableObject{
  // Three rungs: paid AI while it is on and within today's limit, then the free model, then plain word matching with buttons and typing.
  async allowed(){let l={};try{l=await this.meter.left(this.d.who)}catch{}
   this.paid=!!l.paid&&paidOn(this.env)&&!!(this.env.OPENAI_API_KEY||this.env.ANTHROPIC_API_KEY);this.free=!!l.free&&!!this.env.AI;
-  const was=this.ai;this.ai=this.paid||this.free;if(was&&!this.ai)for(const w of this.ctx.getWebSockets('talk'))try{w.send(JSON.stringify({type:'info',ai:false}))}catch{}
+  const was=this.ai;this.ai=this.paid||this.free;for(const w of this.ctx.getWebSockets('talk'))w.serializeAttachment({paid:this.paid,free:this.free});if(was&&!this.ai)for(const w of this.ctx.getWebSockets('talk'))try{w.send(JSON.stringify({type:'info',ai:false}))}catch{}
   return this.paid}
  spend(usd,units){if(usd>0||units>0)this.ctx.waitUntil(this.meter.spend(this.d.who,usd||0,units||0))}
  bill(e){this.spend(e.cost(),e.units?.())}
@@ -66,7 +66,9 @@ export class Room extends DurableObject{
  }
  async webSocketMessage(ws,raw){
   const role=this.ctx.getTags(ws)[0];
-  if(typeof raw!=='string'){if(role!=='talk'||raw.byteLength>96000)return;if(this.ai===false)return;
+  if(typeof raw!=='string'){if(role!=='talk'||raw.byteLength>96000)return;
+   // Cloudflare puts a quiet room to sleep between turns. When sound wakes it, pick up what this line was allowed to use.
+   if(this.ai===undefined){const a=ws.deserializeAttachment()||{};this.paid=!!a.paid;this.free=!!a.free;this.ai=this.paid||this.free}if(!this.ai)return;
    if(!this.ears||this.ears.dead||this.ears.paid&&!this.paid)this.listen(ws);if(this.ears.sec>60)this.bill(this.ears);this.ears.sound(raw);return}
   if(raw.length>4000)return;let m;try{m=JSON.parse(raw)}catch{return}
   if(role==='page')return this.page(m);

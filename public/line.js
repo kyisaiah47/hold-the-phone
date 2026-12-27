@@ -11,7 +11,7 @@ export class Line{
   if(mic)try{
    this.media=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
    await this.ctx.audioWorklet.addModule('/mic.js');
-   this.node=new AudioWorkletNode(this.ctx,'mic',{numberOfOutputs:0});this.ctx.createMediaStreamSource(this.media).connect(this.node);
+   this.node=new AudioWorkletNode(this.ctx,'mic',{numberOfOutputs:0});this.source=this.ctx.createMediaStreamSource(this.media);this.source.connect(this.node);
    this.node.port.onmessage=e=>this.#frame(e.data);
   }catch(e){this.on('nomic',e.name)}
   await new Promise((ok,no)=>{const ws=this.ws=new WebSocket(`${location.origin.replace('http','ws')}/api/room/${this.code}?role=talk`);ws.binaryType='arraybuffer';
@@ -57,7 +57,7 @@ export class Line{
  #endTalk(){this.talking=false;this.loud=0;this.#set('think');this.#send({type:'commit',more:this.more})}
  heardNothing(){if(this.mode==='think')this.#set('listen')}
  // Used when the shared AI allowance is spent. The browser's own listener takes over, if it has one.
- #browserEars(){const S=window.SpeechRecognition||window.webkitSpeechRecognition;if(this.rec)return;if(!S)return this.on('noears');
+ #browserEars(){const S=window.SpeechRecognition||window.webkitSpeechRecognition;if(this.rec)return;this.talking=false;this.loud=0;if(this.mode==='hear'||this.mode==='think')this.#set('listen');if(!S)return this.on('noears');
   const r=this.rec=new S();r.lang='en-US';r.continuous=true;r.interimResults=true;r.onspeechstart=()=>{if(this.busy)this.interrupt()};
   r.onresult=e=>{const x=e.results[e.results.length-1],t=x[0].transcript.trim();if(!t)return;if(this.busy)this.interrupt();x.isFinal?this.say(t):this.on('partial',t)};
   r.onerror=e=>{if(['not-allowed','service-not-allowed','network'].includes(e.error)){this.rec=null;this.on('noears')}};r.onend=()=>{if(this.rec===r&&this.ctx)try{r.start()}catch{}};r.start();this.on('browserears')}
