@@ -2,26 +2,38 @@
 
 Last run: December 27, 2026, on the [staging site](https://hold-the-phone-staging.kyisaiah47.workers.dev/) unless noted. Older results are further down.
 
-**Short version:** the repairs work start to finish by browser voice. No real phone call has been made, and nobody outside the project has done a real repair with it.
+**Short version:** the repairs work start to finish by browser voice on free AI models. No real phone call has been made, and nobody outside the project has done a real repair with it.
 
-## Current results
+## Current results, free models
+
+The app now runs on Cloudflare's free daily allowance. The paid OpenAI and Anthropic keys are switched off.
 
 | Test | Result |
 |---|---|
-| Rule tests, `npm test` | 43 of 43 passed |
-| Full voice repairs, computer voice, staging: toilet and sewing machine | 2 of 2 clean, on the build before the last small fix |
-| Full voice repair, computer voice, cabinet | Failed on staging, then fixed. 2 of 2 clean after the fix, **on the local copy only** |
-| Cabinet again on staging after the fix | 3 runs cut short when the test computer hit the daily limit of 30 cents per visitor. Not yet confirmed there |
-| Time from end of speech to reply, per repair | Middle value 1.5 to 1.7 s. Slowest single reply 3.5 s |
+| Rule tests, `npm test` | 47 of 47 passed |
+| Understanding our own 92 sentences | 89 of 92. Middle reply 0.5 s, slowest 2.6 s. One of the three misses was fixed afterwards and passes alone. The full set was not rerun |
+| The same 92, paid models | 89 of 92 |
+| The same 92, word matcher only | 70 of 92 |
+| Understanding 60 held-out sentences | Not run yet on the free models. Paid models scored 59, and 57 in a run before it |
+| Cabinet by computer voice, staging | 2 of 2 clean, 10 turns each. Middle wait 2.0 and 3.5 s, slowest 5.5 s. On builds before the last fixes |
+| Toilet by computer voice, staging | Clean, 18 of 18 turns. Middle wait 2.5 s, slowest 4.4 s. On a build before the last fixes |
+| Sewing machine by computer voice, staging | Finished with one misheard word ("food" for "foot"), since fixed. The rerun was cut short by our own visitor limit on its last line |
+| Reaching the visitor limit on staging | The page says "Listening is off. Tap an answer or type below." A typed toilet case still reached the right cause |
+| Paid keys while `PAID_AI` is off | Never called, whatever else fails |
+| Simulated Twilio connection, local | 30 of 30 passed, including a check that we send only message types Twilio accepts. This is not a call |
+| Cost of one pass over 92 sentences | 1,304 of the 10,000 free units a day |
+
+Free listening is slower than the paid version was: 2.0 to 3.5 s for a usual reply, against 1.5 to 1.7 s. On a real call Twilio does the listening, so those waits do not carry over. Real call timings are unknown.
+
+## Earlier results that did not change with the models
+
+| Test | Result |
+|---|---|
 | Time to stop talking when interrupted | About 0.23 s after the caller starts, one interruption per run, 2 runs |
 | Every step of all 11 causes, right and wrong way, local | 11 of 11 clean, half at desktop size and half at phone size |
 | Every screen checked for overlaps | 17 desktop and 18 phone screens, none overlap |
-| README demo replayed line by line | 5 of 5 |
 | A forgotten call ends itself, simulated, local, `node tests/cap.mjs` | Passed. It says goodbye at the limit and hangs up 7 s later. Set to 6 s for the test and 20 minutes in use |
-| Simulated Twilio connection, local | 30 of 30 passed, including a check that we send only message types Twilio accepts. This is not a call |
-| Understanding our own 92 sentences | 89 of 92 on the last run |
-| Understanding 60 held-out sentences | 59 of 60, and 57 in a run before it. Not rerun after the last two rule changes |
-| Understanding 30 slips and mumbles | 27 of 30. Not rerun after the last two rule changes |
+| Understanding 30 slips and mumbles, paid models | 27 of 30. Not rerun since |
 
 The voice scripts include an interruption, a changed answer and a wrong part. The callers are computer voices with clean sound, so expect worse results in a noisy bathroom.
 
@@ -32,11 +44,18 @@ The voice scripts include an interruption, a changed answer and a wrong part. Th
 - "Okay the hose is up in the air now" repeats the clip step. It is safe but annoying.
 - "Nah, leave it for now" pauses when the caller meant only that part.
 - Three of the 30 slips are misread.
-- The slowest sentence in the reading test took 6.7 s.
+- With the paid models, the slowest sentence in the reading test took 6.7 s. On the free ones it was 2.6 s.
 
 **About the 60 held-out sentences:** the first run scored 58. We then fixed rules after seeing the misses, so later scores are no longer a clean blind test.
 
 ## Failures found by voice and fixed
+
+Moving to the free models exposed four more, all fixed:
+
+- A silent microphone sent nothing, so the app waited forever for a pause.
+- A room that had gone to sleep woke up without its listening permission, and handed over to the browser in the middle of a sentence.
+- The listening model sometimes hung. A second try now starts after 1.8 s. If a sentence is still lost, the voice says "I didn't catch that" and asks again.
+- The model read "never stops" as a high water level, and a rubbing door as one that sticks out. Plain words now win over the model.
 
 First voice runs on December 27 failed after the rule tests had passed: four bad replies in the toilet repair, four in sewing and two in the cabinet.
 
@@ -64,7 +83,7 @@ Round seven found, and we then fixed:
 - A toilet valve that turns the other way now ends with the screw put back, instead of eight turns in reverse.
 - The flapper steps now say to unclip the chain, as the model shows.
 
-Still open: nobody can call it on a real number, and the full film is about four minutes while judges need only watch three.
+Still open: nobody can call it on a real number, and the entry film waits for that call.
 
 See [how we compare with past winners](COMPARE.md).
 
