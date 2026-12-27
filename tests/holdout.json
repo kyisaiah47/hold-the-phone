@@ -1,0 +1,19 @@
+[
+ [518324,"laptop_computer:keyboard","laptop keyboard"],
+ [446352,"laptop_computer:screen","laptop screen"],
+ [325867,"car_(automobile):mirror","car mirror"],
+ [528579,"scissors:handle","scissors handle"],
+ [43692,"knife:handle","knife handle"],
+ [498134,"mug:handle","mug handle"],
+ [444382,"bench:seat","bench seat"],
+ [114729,"chair:back","chair back"],
+ [546029,"remote_control:button","remote control buttons"],
+ [343642,"clock:hand","clock hand"],
+ [423586,"bucket:handle","bucket handle"],
+ [441471,"cellular_telephone:screen","phone screen"],
+ [518324,null,"bicycle handlebars"],
+ [325867,null,"microwave dial"],
+ [528579,null,"laptop keyboard"],
+ [498134,null,"car wheel"],
+ [423586,null,"guitar fretboard"]
+]

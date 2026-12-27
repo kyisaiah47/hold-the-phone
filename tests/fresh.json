@@ -1,0 +1,22 @@
+[
+ [575274,"bicycle:handlebar","bicycle handlebars"],
+ [321217,"bench:leg","bench leg"],
+ [150877,"knife:handle","knife handle"],
+ [361205,"microwave_oven:control_panel","microwave control panel"],
+ [546846,"scissors:blade","scissors blade"],
+ [441253,"laptop_computer:keyboard","laptop keyboard"],
+ [178421,"car_(automobile):headlight","car headlight"],
+ [401980,"bicycle:wheel","bicycle wheel"],
+ [429332,"mouse_(computer_equipment):scroll_wheel","mouse scroll wheel"],
+ [351183,"mug:handle","mug handle"],
+ [129327,"lamp:base","lamp base"],
+ [43720,"cellular_telephone:screen","phone screen"],
+ [480831,"ladder:step","ladder step"],
+ [73824,"bottle:label","bottle label"],
+ [270102,"guitar:fingerboard","guitar fretboard"],
+ [575274,null,"microwave dial"],
+ [321217,null,"laptop keyboard"],
+ [150877,null,"bicycle wheel"],
+ [361205,null,"car headlight"],
+ [546846,null,"guitar fretboard"]
+]

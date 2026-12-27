@@ -11,7 +11,7 @@ root = Path(__file__).parent
 out = root/'local'
 out.mkdir(exist_ok=True)
 rows = []
-for filename in ['cases.json', 'large.json']:
+for filename in ['cases.json', 'large.json', 'fresh.json', 'holdout.json']:
     for key, part, phrase in json.loads((root/filename).read_text()):
         image = images[key]
         assert image['license'] in (4, 5)
@@ -21,7 +21,7 @@ for filename in ['cases.json', 'large.json']:
             if ann['image_id'] == key and categories[ann['category_id']] == part:
                 x,y,w,h = ann['bbox']
                 boxes.append([x/width,y/height,w/width,h/height])
-        assert boxes
+        assert boxes or part is None
         shutil.copyfile(Path(sys.argv[2])/f'{key}.jpg',out/f'{key}.jpg')
         rows.append([key,phrase,boxes])
 (out/'set.json').write_text(json.dumps(rows))

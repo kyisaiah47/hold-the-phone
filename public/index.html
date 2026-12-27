@@ -27,15 +27,17 @@
     <button id="close">Close</button>
     <div class="sheet">
       <h2 aria-live="polite"></h2>
-      <p id="hint"></p>
+      <p id="hint" role="status"></p>
       <form id="search">
-        <label for="part">What should I circle?</label>
+        <label for="part">Object and part</label>
         <div><input id="part" type="text" placeholder="e.g. bike seat" maxlength="60" autocomplete="off" required><button id="find">Find it</button></div>
         <small>First use downloads about 180 MB. Try Wi-Fi.</small>
       </form>
-      <button id="mark"></button>
+      <button id="confirm" hidden>Yes, that’s the part</button>
+      <button id="clear" hidden>Clear the circle</button>
+      <button id="mark" hidden>Start over</button>
     </div>
   </section>
 </main>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </html>

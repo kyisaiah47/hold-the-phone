@@ -8,7 +8,7 @@ h1{position:absolute;left:6.67%;top:10%;font-size:min(23.59cqw,10.9cqh);line-hei
 #intro p{position:absolute;left:7.18%;top:42.9%;width:86%;font-size:min(6.41cqw,2.96cqh);font-weight:600;line-height:1.24}
 .sheet{position:absolute;inset:auto 0 0;height:44%;background:white;border-radius:34px 34px 0 0;padding:3.08cqh 6.67% 2cqh;overflow:auto}
 button{font:inherit;cursor:pointer;border:0;color:#1557ff;background:none;padding:0;font-weight:700;min-height:44px}
-#start,#mark{display:block;width:100%;background:#1557ff;color:white;border-radius:24px;font-size:min(7.44cqw,3.44cqh);font-weight:800;padding:2.37cqh 0;margin-top:.47cqh}
+#start,#mark,#confirm{display:block;width:100%;background:#1557ff;color:white;border-radius:24px;font-size:min(7.44cqw,3.44cqh);font-weight:800;padding:2.37cqh 0;margin-top:.47cqh}
 .code{font-size:min(4.88cqw,2.3cqh);font-weight:600;color:#5a6684;margin-top:2.6cqh}
 .code b{display:block;color:#14213d;font-size:min(10.5cqw,4.86cqh);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin-top:2px}
 #choose{font-size:18px;margin-top:1cqh;text-decoration:underline;text-underline-offset:4px}
@@ -29,6 +29,9 @@ h2{font-size:min(10cqw,4.62cqh);font-weight:800;line-height:1.04;letter-spacing:
 #find{border-radius:16px;padding:0 18px;color:white;background:#1557ff;font-size:18px}
 #find:disabled{background:#5a6684}
 small{font-size:15px;color:#5a6684}
-#search:not([hidden])+#mark{background:none;color:#1557ff;text-decoration:underline;font-size:17px;padding:0}
+#clear{background:none;color:#1557ff;text-decoration:underline;font-size:17px;padding:0}
 #hint{margin:1cqh 0 1.5cqh}
 @container (height < 700px){#preview .sheet{height:50%}#frame{bottom:49%}}
+
+#clear{display:block;margin:5px auto}#confirm,#mark{font-size:clamp(18px,3cqh,26px);padding:1.5cqh 0}
+#hint{overflow-wrap:anywhere}

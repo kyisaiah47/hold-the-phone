@@ -1,8 +1,9 @@
-'use strict';
+import {Selection} from './selection.js';
+const selection = new Selection();
 const $ = selector => document.querySelector(selector);
 const video = $('video'), canvas = $('canvas'), frame = $('#frame');
 const note = $('#note'), original = note.textContent;
-let stream, point, request = 0, finding = false;
+let stream, request = 0, finding = false;
 function stop() {
   stream?.getTracks().forEach(track => track.stop());
   stream = null;
@@ -14,7 +15,9 @@ function closePreview(message = original) {
   $('#part').value = '';
   stop();
   canvas.width = canvas.height = 0;
-  point = null;
+  selection.clear();
+  $('#confirm').disabled = true;
+  $('#confirm').hidden = true;
   draw();
   $('#intro').hidden = false;
   $('#preview').hidden = true;
@@ -26,10 +29,15 @@ function show() {
   $('#preview').hidden = false;
   video.hidden = !stream;
   canvas.hidden = !!stream;
-  $('h2').textContent = point ? 'Is this the part?' : 'Find a part.';
-  $('#hint').textContent = point ? 'Tap again to move the circle.' : 'Name it below or tap the picture.';
+  const point = selection.preview;
+  const confirmed = selection.confirmed;
+  $('h2').textContent = confirmed ? 'You confirmed it.' : point ? 'Is this the part?' : 'Find a part.';
+  $('#hint').textContent = confirmed ? 'Moving the circle will ask you to confirm again.' : point ? 'Check the circle. Tap the picture to move it, or clear it if you’re unsure.' : 'Name it below or tap the picture.';
   $('#search').hidden = !!point;
-  $('#mark').textContent = point ? 'Start over' : 'Circle the center';
+  $('#confirm').hidden = !point || !!confirmed;
+  $('#confirm').disabled = !point || !!confirmed || finding;
+  $('#clear').hidden = !point;
+  $('#mark').hidden = !confirmed;
   $('#find').disabled = finding;
   $('#part').disabled = finding;
   draw();
@@ -47,7 +55,7 @@ $('#start').onclick = async () => {
     show();
     await video.play();
   } catch {
-    if (id === request && !point) closePreview('Camera unavailable. Allow camera access or choose a photo.');
+    if (id === request && !selection.preview) closePreview('Camera unavailable. Allow camera access or choose a photo.');
   }
 };
 $('#choose').onclick = () => { closePreview(); $('input[type=file]').click(); };
@@ -86,11 +94,12 @@ function mark(x,y) {
   const b = bounds();
   if (x<b.x || x>b.x+b.w || y<b.y || y>b.y+b.h) return;
   if (finding) { request++; finding=false; }
-  point = [(x-b.x)/b.w,(y-b.y)/b.h];
+  selection.propose((x-b.x)/b.w,(y-b.y)/b.h);
   if (stream) freeze(video,video.videoWidth,video.videoHeight);
   show();
 }
 function draw() {
+  const point = selection.preview;
   const path = [];
   if (point) {
     const b = bounds(), r = Math.min(b.w,b.h)*.12;
@@ -105,7 +114,18 @@ frame.onclick = event => {
   const box = frame.getBoundingClientRect();
   mark(event.clientX-box.left,event.clientY-box.top);
 };
-$('#mark').onclick = () => point ? closePreview() : mark(frame.clientWidth/2,frame.clientHeight/2);
+$('#confirm').onclick = () => {
+  if (finding || !selection.preview || $('#preview').hidden) return;
+  selection.confirm();
+  show();
+};
+$('#clear').onclick = () => {
+  request++;
+  finding = false;
+  selection.clear();
+  show();
+};
+$('#mark').onclick = () => closePreview();
 $('#close').onclick = () => closePreview();
 new ResizeObserver(draw).observe(frame);
 addEventListener('pagehide',()=>closePreview());
@@ -114,7 +134,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden && (stream 
 $('#search').onsubmit = async event => {
   event.preventDefault();
   const name = $('#part').value.trim();
-  if (!name || finding || point) return;
+  if (!name || finding || selection.preview || $('#preview').hidden) return;
+  if (!/\S+\s+\S+/.test(name)) {
+    $('#hint').textContent='Include both the object and the part, like “bike seat”.';
+    return;
+  }
   if (stream && !video.videoWidth) {
     $('#hint').textContent='Wait for the picture, then try again.';
     return;
@@ -131,9 +155,10 @@ $('#search').onsubmit = async event => {
     const match = await findPart(canvas,name,n=>update(n===100?'Looking for the part…':'Loading model '+n+'%'));
     if (id !== request) return;
     finding = false;
-    if (match) point = [match.x,match.y];
+    if (match) selection.propose(match.x,match.y);
     show();
-    update(match ? 'This is a guess. Tap the picture to correct it.' : 'I’m unsure. Try another name or tap the part.');
+    update(selection.preview ? 'Is the circle on the ' + name + '? Tap to correct it or clear it.' :
+      'I’m unsure. Tap the part or try a closer picture.');
   } catch {
     if (id !== request) return;
     finding = false;

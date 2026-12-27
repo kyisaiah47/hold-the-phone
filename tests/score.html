@@ -1,7 +1,8 @@
 <!doctype html><meta charset="utf-8"><title>Part location test</title>
 <button>Run local test</button><pre></pre>
 <script type="module">
-import {findPart} from '../public/engine/find.js';
+import {baseline} from './baseline.js';
+import {candidates,locate} from '../public/engine/find.js';
 const out=document.querySelector('pre');
 document.querySelector('button').onclick=async function(){
   this.disabled=true;
@@ -16,10 +17,12 @@ document.querySelector('button').onclick=async function(){
       canvas.height=image.height;
       canvas.getContext('2d').drawImage(image,0,0);
       const start=performance.now();
-      const point=await findPart(canvas,name);
-      const hit=point && boxes.some(([x,y,w,h])=>point.x>=x&&point.x<=x+w&&point.y>=y&&point.y<=y+h);
-      const status=!point?'declined':hit?'hit':'miss';
-      out.textContent+=JSON.stringify({id,name,status,point,ms:Math.round(performance.now()-start)})+'\n';
+      const raw=await candidates(canvas,name);
+      const point=await locate(canvas,name,raw);
+      const previous=baseline(raw);
+      const hit=point=>point && boxes.some(([x,y,w,h])=>point.x>=x&&point.x<=x+w&&point.y>=y&&point.y<=y+h);
+      const status=!point?'declined':hit(point)?'hit':'miss';
+      out.textContent+=JSON.stringify({id,name,status,previous:!previous?'declined':hit(previous)?'hit':'miss',point,ms:Math.round(performance.now()-start)})+'\n';
     }
   } catch(err){out.textContent+=err.message;}
   finally {this.disabled=false;}
