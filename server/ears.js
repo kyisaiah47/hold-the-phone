@@ -29,7 +29,7 @@ export class Ears{
 }
 // Free ears: Cloudflare's Whisper reads the sentence so far at each pause. No words while they speak, but no bill either.
 const HEARS='@cf/openai/whisper-large-v3-turbo',UNITS=46.63/60;
-const WORDS='A home repair call about a toilet, a cabinet door or a sewing machine: float, flapper, fill valve, overflow tube, hinge, plate, screw, bobbin, thread, dial, lever, needle.';
+const WORDS='A home repair call about a toilet, a cabinet door or a sewing machine: float, flapper, fill valve, overflow tube, hinge, plate, screw, bobbin, thread, dial, lever, needle, presser foot. The foot is up.';
 export class FreeEars{
  constructor(ai,on){this.ai=ai;this.on=on;this.used=0;this.sec=0;this.missed=0;this.#clear()}
  #clear(){this.bits=[];this.size=0;this.fresh=0;this.run=null}

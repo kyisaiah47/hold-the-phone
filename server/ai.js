@@ -31,14 +31,19 @@ const empty=new Set('yes yep yeah ok okay got have has i ive im am it its is thi
 export const flat=t=>t.toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
 const order=/(^|[.!,;:]\s*|\b(you should|you can|you need to|you'll want to|you must|please|go ahead and|try to|try|let's|just|then|and|to)\s+)(turn|unscrew|screw|pull|push|remove|replace|cut|take|lift|open|close|shut|tighten|loosen|adjust|clean|wipe|measure|hook|clip|thread|unplug|plug|press|hold|move|put|buy|pour|hit|use|drain|flush|check|rethread|swap)\b/i;
 // The free model sometimes forgets the repair when it has clearly named one. Its clues or the plain words then settle it, or nothing does.
+// "It never stops running" is the fault itself. Only words about the water level say where the water is.
+const LEVEL=/\b(over|top|spill\w*|overflow\w*|above|below|under|rim|edge|brim|tube|pipe|level|high|higher|low|lower|full)\b/i,WRONG=/\b(i was wrong|i got (that|it) wrong|my mistake|i misread|i misspoke|scratch that|actually)\b/i;
 function mend(m,text,brain){
  const named=Object.keys(repairs).find(k=>k===m.repair||repairs[k].name.toLowerCase()===String(m.repair||'').toLowerCase());let repair=named===brain.s.repair?null:named||null;
  if(!repair&&!brain.s.repair&&m.intent!=='other'){const ids=(Array.isArray(m.clues)?m.clues:[]).map(c=>c.id),fit=Object.keys(repairs).filter(k=>ids.length&&ids.every(i=>repairs[k].clues[i]));repair=fit.length===1?fit[0]:null}
  const w=match(text,brain.s);if(!repair&&w.repair&&(m.intent==='describe'||brain.s.repair))repair=w.repair;
  if(!repair&&reached(text,brain.step))return {...m,intent:'yes',clues:[],touching:null};
+ // "I was wrong before" plus words that turn an earlier answer round is a corrected answer.
+ const fixed=!repair&&brain.s.repair&&WRONG.test(text)?match(text,{...brain.s,phase:'ask'}).clues.filter(c=>brain.s.clues[c.id]&&brain.s.clues[c.id]!==c.value):[];
+ if(fixed.length)return {...m,intent:'answer',clues:fixed,touching:null,repair:null};
  // Where the plain words settle something for certain, they win over the model. Words that plainly mean another clue don't count for this one.
  const own=(q,s)=>match(String(q||''),s).clues,at={...brain.s,repair:repair||brain.s.repair,phase:'ask'};
- let clues=(Array.isArray(m.clues)?m.clues:[]).filter(c=>{const o=own(c.quote,at);return !o.length||o.some(d=>d.id===c.id)});const sure=own(text,at);
+ let clues=(Array.isArray(m.clues)?m.clues:[]).filter(c=>{const o=own(c.quote,at);return (!o.length||o.some(d=>d.id===c.id))&&(c.id!=='spill'||LEVEL.test(c.quote))});const sure=own(text,at);
  if(sure.length)clues=[...clues.filter(c=>!sure.some(d=>d.id===c.id)&&flat(c.quote||'')!==flat(text)),...(brain.s.phase!=='step'||m.intent==='but'?sure:sure.filter(d=>clues.some(c=>c.id===d.id)))];
  // Repeating what we already know about the fault in hand is not news.
  if(brain.s.phase==='step')clues=clues.filter(c=>brain.s.clues[c.id]!==c.value);
