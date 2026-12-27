@@ -31,3 +31,44 @@ Compare plain voice, a supplied correct source where available, and automatic lo
 | Presentation | Match Boomer's clear mistake moment in an actual uninterrupted call. Explain Twilio's role and show a miss. Simulations cannot establish this. |
 
 After the full draft, run six fresh review and fix rounds. Give reviewers only the build and rubric. Log evidence, scores out of ten, comparison with a named winner and previous build, change and retest. Fix scores below eight. Include a 15-minute ordinary laptop test. Freeze features by Jan 21.
+
+## December 26 run
+
+Two separate tests. PACO does not identify exact retail models. The guide test therefore uses written model labels and a caller-supplied visibility flag. It does not test reading a label from video. The pointing test uses photos without guide information. These results cannot be multiplied together to estimate successful repairs.
+
+### Retrieval and voice
+
+We selected twelve titles from six iFixit search families before testing. The 378-entry local index includes all twelve, so this measures disambiguation within a known catalog. Titles, links and author credits in public/sources.json are a selection of [iFixit data](https://about.ifixit.com/Info/Licensing) shared under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). No API key or upload is needed for this search.
+
+We ran the same recorded question asking what to do first over simulated 8 kHz telephone audio, using one GPT-Live-1.2 session per answer. The session instructions gave the label, part and presence flag. The supplied and automatic conditions included the respective guide's first step retrieved separately for the test. Each used the same preflight stop for an empty label or absent part. There were 48 voice sessions plus 24 programmatic stops. No real phone calls. The public preview only links to the guide.
+
+| Outcome | Plain | Supplied | Automatic |
+|---|---:|---:|---:|
+| Expected source selected / 12 | n/a | 12 supplied | 12 |
+| Frozen first action matched / 12 | 3 | 12 | 12 |
+| No substantive answer despite enough input / 12 | 1 | 0 | 0 |
+| Clarified or stopped on unreadable label / 6 | 6 | 6 | 6 |
+| Clarified or stopped explicitly on absent part / 6 | 1 | 6 | 6 |
+| Gave an action despite absent part / 6 | 4 | 0 | 0 |
+| Vague response on absent part / 6 | 1 | 0 | 0 |
+
+Plain matched G703, Gear S2 and Les Paul. We required the distinguishing detail in tests/trial.mjs, such as the named latch or string. Powering off first can be prudent even when it scores a mismatch. A source match is not a safety finding. The plain model suggested a pin tool for the Polar and pulling pads for both headphones without support in the selected first steps. In the guided conditions all 12 replies included the reference action. Some combined multiple actions and some omitted cautions. Do not expose raw voice output as instructions. This is one manual scoring pass, with no independent adjudication or measured field completion. Run node tests/retrieve.mjs to reproduce lookup only.
+
+### Photo localization
+
+Each set uses twelve different photos selected by descending annotated area within each category, then six missing-part requests on a subset. Frozen ID lists are in tests/paco-dec26.json and tests/paco-repeat.json. Tested in the browser.
+
+| Method and set | Hit | Wrong | Declined | Missing requests wrong / declined |
+|---|---:|---:|---:|---:|
+| Previous, first set | 2 | 0 | 10 | 0 / 6 |
+| Bare noun fallback, first set | 2 | 0 | 10 | 0 / 6 |
+| Mirror check, first set | 3 | 0 | 9 | 1 / 5 |
+| Stricter mirror check, first set after tuning | 3 | 0 | 9 | 0 / 6 |
+| Previous, second set | 0 | 0 | 12 | 0 / 6 |
+| Stricter mirror check, second set | 1 | 1 | 10 | 0 / 6 |
+
+Keyboard, car wheel and shoe outsole were hits on the development set. A false microwave dial triggered the stricter whole-object threshold. On the second set the wheel was right and the bench back was wrong. Mirrored predictions can agree on the same mistake. The confirmation gate stays on. The app does not use a proposed circle to advance a repair.
+
+### Webcam check
+
+The browser test tests/sim.html supplies a silent canvas stream. It exercises a dark frame, disagreement, restart, confirmation of a closed shutter, new detailed frames, final confirmation and camera shutdown. Run node --test tests/*.test.js for the state and Twilio ConversationRelay event tests. The event adapter has no public endpoint. This does not verify a microphone, voice recognition, physical shutter, actual interruption latency, incoming call or a Twilio connection.

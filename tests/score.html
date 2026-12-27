@@ -1,14 +1,13 @@
 <!doctype html><meta charset="utf-8"><title>Part location test</title>
 <button>Run local test</button><pre></pre>
 <script type="module">
-import {baseline} from './baseline.js';
-import {candidates,locate} from '../public/engine/find.js';
+import {candidates,locate,strict} from '../public/engine/find.js';
 const out=document.querySelector('pre');
 document.querySelector('button').onclick=async function(){
   this.disabled=true;
   try {
     const data=await (await fetch('local/set.json')).json();
-    for(const [id,name,boxes] of [...data,...data.slice(0,3).map(([id])=>[id,'microwave dial',[]])]){
+    for(const [id,name,boxes] of data){
       const image=new Image();
       image.src='local/'+id+'.jpg';
       await image.decode();
@@ -19,7 +18,7 @@ document.querySelector('button').onclick=async function(){
       const start=performance.now();
       const raw=await candidates(canvas,name);
       const point=await locate(canvas,name,raw);
-      const previous=baseline(raw);
+      const previous=await strict(canvas,name,raw);
       const hit=point=>point && boxes.some(([x,y,w,h])=>point.x>=x&&point.x<=x+w&&point.y>=y&&point.y<=y+h);
       const status=!point?'declined':hit(point)?'hit':'miss';
       out.textContent+=JSON.stringify({id,name,status,previous:!previous?'declined':hit(previous)?'hit':'miss',point,ms:Math.round(performance.now()-start)})+'\n';

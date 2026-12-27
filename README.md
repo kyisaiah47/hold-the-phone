@@ -4,7 +4,7 @@
 
 Pick a photo or start the camera. Type the object and part, such as “laptop keyboard”, and select **Find it**. The camera stops when the picture freezes. The first search downloads about 180 MB of software and model data from this site and Hugging Face. The picture and phrase stay in your browser. You can also tap the part without downloading the model.
 
-**Check the circle yourself.** The model sometimes selects the wrong spot. Tap to move it, then choose **Yes, that’s the part**. Moving a confirmed circle cancels confirmation. Clear it if unsure. Only the reviewed coordinates are available through the confirmed selection. This experiment offers no repair instructions or calls.
+**Check the circle yourself.** The model sometimes selects the wrong spot. Tap to move it, then choose **Yes, that’s the part**. Moving a confirmed circle cancels confirmation. Clear it if unsure. Only the reviewed coordinates are available through the confirmed selection. The part finder gives no instructions. A separate webcam check offers a guided shutter test. Phone calls are off.
 
 ## Confirmation and pointing checks, December 26, 2026
 
@@ -50,8 +50,16 @@ We selected photos outside our earlier test set using PACO-LVIS validation label
 
 Run `node --test tests/selection.test.js` for the selection checks. Run `npm ci --ignore-scripts`, then `npm run build`. Serve only `public` for the app, for example with `python3 -m http.server 8080 --bind 127.0.0.1 --directory public`.
 
-For the benchmark, use [PACO](https://github.com/facebookresearch/paco) validation annotations and the corresponding [COCO](https://cocodataset.org/) images named by numeric ID with a .jpg suffix. See tests/cases.json, tests/large.json, tests/fresh.json and tests/holdout.json for IDs and exact prompts. Run `python3 tests/prepare.py /path/to/paco_lvis_v1_val.json /path/to/photos`. Serve the repository locally on loopback only, open tests/score.html and press Run local test. No test photos or annotations are published with this app.
+For the benchmark, use [PACO](https://github.com/facebookresearch/paco) validation annotations and the corresponding [COCO](https://cocodataset.org/) images named by numeric ID with a .jpg suffix. See tests/cases.json, tests/large.json, tests/fresh.json and tests/holdout.json for IDs and exact prompts. Run `python3 tests/prepare.py /path/to/paco_lvis_v1_val.json /path/to/photos`. Serve the repository locally on loopback only, open tests/score.html and press Run local test. For the newer test, append `paco-dec26.json paco-repeat.json` to the prepare command. No test photos or annotations are published with this app.
 
 ## Credits
 
 [Google OWL-ViT](https://huggingface.co/google/owlvit-base-patch32) via [Xenova's ONNX conversion](https://huggingface.co/Xenova/owlvit-base-patch32), Transformers.js, ONNX Runtime Web and Gabarito Latin from Fontsource. License notices are included in the build.
+
+## Guide search and camera recovery
+
+[Try the repair desk](https://hold-the-phone-staging.kyisaiah47.workers.dev/help) and [read the test results](EVALUATION.md). The index contains selected titles and credits from iFixit, not full manuals. A text match can still be the wrong variant. A search stays local until you follow an external link. Camera recovery is one narrow trial for a black webcam with a physical privacy shutter. Voice requires local recognition and a local English voice. Buttons work without speech support.
+
+Run `node --test tests/*.test.js` and `node tests/retrieve.mjs`. For browser checks serve the project on loopback and open tests/sim.html. Its only video comes from a generated dark and light pattern. The Twilio protocol adapter is offline.
+
+The voice experiment is separate from the public site and disabled by default. It uses Python, numpy, aiortc, PyAV and macOS file-only speech synthesis. The job manifest comes from `node tests/retrieve.mjs --jobs`. Supply local, permitted iFixit guide JSON files in tests/local named by numeric guide ID. The three positions per case in tests/voice.py are plain, supplied and retrieved. A rerun needs a separate check of free quota and authorization. Never put a credential in this repository.

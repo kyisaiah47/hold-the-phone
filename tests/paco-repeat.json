@@ -1,0 +1,92 @@
+[
+ [
+  236370,
+  "chair:back",
+  "chair back"
+ ],
+ [
+  181155,
+  "chair:seat",
+  "chair seat"
+ ],
+ [
+  362480,
+  "laptop_computer:screen",
+  "laptop screen"
+ ],
+ [
+  281815,
+  "laptop_computer:keyboard",
+  "laptop keyboard"
+ ],
+ [
+  286322,
+  "bottle:neck",
+  "bottle neck"
+ ],
+ [
+  403951,
+  "bottle:body",
+  "bottle body"
+ ],
+ [
+  224420,
+  "car_(automobile):wheel",
+  "car wheel"
+ ],
+ [
+  290234,
+  "car_(automobile):windshield",
+  "car windshield"
+ ],
+ [
+  254332,
+  "shoe:lace",
+  "shoe lace"
+ ],
+ [
+  48870,
+  "shoe:outsole",
+  "shoe outsole"
+ ],
+ [
+  517931,
+  "bench:seat",
+  "bench seat"
+ ],
+ [
+  401384,
+  "bench:back",
+  "bench back"
+ ],
+ [
+  236370,
+  null,
+  "guitar fretboard"
+ ],
+ [
+  362480,
+  null,
+  "guitar fretboard"
+ ],
+ [
+  286322,
+  null,
+  "guitar fretboard"
+ ],
+ [
+  224420,
+  null,
+  "guitar fretboard"
+ ],
+ [
+  254332,
+  null,
+  "guitar fretboard"
+ ],
+ [
+  517931,
+  null,
+  "guitar fretboard"
+ ]
+]

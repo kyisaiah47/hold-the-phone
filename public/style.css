@@ -35,3 +35,14 @@ small{font-size:15px;color:#5a6684}
 
 #clear{display:block;margin:5px auto}#confirm,#mark{font-size:clamp(18px,3cqh,26px);padding:1.5cqh 0}
 #hint{overflow-wrap:anywhere}
+.desklink{display:block;margin:2.5cqh 0 1cqh;font-size:21px;font-weight:700}
+a{color:#1048ce}
+#desk{overflow:auto;padding:28px 6%;font-size:18px;background:linear-gradient(#ffd81f 0 82px,#fff 82px)}
+#desk>a{color:#14213d;font-weight:700}
+#desk h2{margin:42px 0 10px;font-size:38px}
+#desk p,#result{margin:12px 0;line-height:1.35}
+#desk label{display:block;margin:12px 0;font-weight:600}
+#desk input:not([type=checkbox]){display:block;width:100%;border:2px solid #9baac0;border-radius:14px;font:inherit;padding:10px;margin-top:4px}
+#desk button{padding:10px 14px;background:#1557ff;color:white;border-radius:14px;margin:4px 0}
+#desk video{position:static;width:100%;height:180px;border-radius:16px;background:#14213d;object-fit:contain}
+#repair{padding-bottom:32px}

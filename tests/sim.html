@@ -1,0 +1,17 @@
+<iframe src="../public/help.html" width="390" height="800"></iframe>
+<pre></pre>
+<script>
+const iframe=document.querySelector('iframe');
+iframe.onload=async()=>{
+const w=iframe.contentWindow,d=w.document,$=x=>d.querySelector(x);
+const c=document.createElement('canvas');c.width=320;c.height=240;const ctx=c.getContext('2d');
+let bright=false;
+setInterval(()=>{ctx.fillStyle='black';ctx.fillRect(0,0,320,240);if(bright){ctx.fillStyle='#ece4e4';ctx.fillRect(0,0,160,180)}},50);
+Object.defineProperty(w.navigator.mediaDevices,'getUserMedia',{value:async ()=>c.captureStream(15)});
+const log=()=>document.querySelector('pre').textContent+=$('#prompt').textContent+'\n';
+const wait=async state=>{for(let i=0;i<120;i++){if($('#prompt').textContent.includes(state)){log();return}await new Promise(r=>setTimeout(r,100))}throw Error('timeout '+state)};
+try{
+$('#test').click();await wait('dark');$('#different').click();await wait('stopped');$('#again').click();await wait('dark');$('#yes').click();await wait('Slide');bright=true;await wait('detail');$('#yes').click();await wait('restored');document.querySelector('pre').textContent+='track '+$('video').srcObject.getTracks()[0].readyState;
+}catch(e){document.querySelector('pre').textContent+=e.message}
+}
+</script>

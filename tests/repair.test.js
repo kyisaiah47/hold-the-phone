@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {light,Repair} from '../public/repair.js';
+import {Relay} from '../server/relay.js';
+import {lookup} from '../public/guides.js';
+import {cases} from './trial.mjs';
+import {readFileSync} from 'node:fs';
+test('all frozen lookup scenarios, including explicit absence and unreadable labels',()=>{
+ const rows=JSON.parse(readFileSync('public/sources.json'));
+ for(const [model,part,present,id] of cases) assert.equal(lookup(rows,model,part,present)?.[0]??null,id);
+ assert.equal(lookup(rows,'Logitech G90','mouse feet',true),null);
+ assert.equal(lookup([...rows,...rows],'Logitech G903','mouse feet',true),null);
+});
+test('fresh detail plus caller confirmation required',()=>{
+ const r=new Repair();
+ const dark=light(new Uint8Array(64)),white=light(new Uint8Array(64).fill(255));
+ assert.equal(dark,'dark');assert.equal(white,'unclear');
+ for(let i=1;i<=4;i++)r.frame(dark,i);
+ r.input('yes');r.input('yes');
+ for(let i=0;i<10;i++)r.frame('detail',4);
+ assert.equal(r.state,'verify');
+ for(let i=5;i<=8;i++)r.frame('detail',i);
+ r.frame(white,9);r.input('yes');
+ assert.equal(r.state,'verify');
+});
+test('Twilio protocol simulation interrupts, resets, rechecks and completes',()=>{
+ const messages=[];const relay=new Relay(e=>messages.push(e.token));
+ let t=0;
+ const show=kind=>{for(let i=0;i<4;i++)relay.camera(kind,++t)};
+ const say=(voicePrompt,last=true)=>relay.receive({type:'prompt',voicePrompt,last});
+ relay.receive({type:'setup'});show('dark');say('Yes.',false);
+ assert.match(messages.at(-1),/closed privacy shutter/);
+ relay.receive({type:'interrupt'});show('detail');say("That's different.");
+ assert.match(messages.at(-1),/I stopped/);
+ say('yes');assert.match(messages.at(-1),/I stopped/);
+ say('restart');show('dark');say('yes');assert.match(messages.at(-1),/Slide/);
+ show('unclear');say('yes');assert.match(messages.at(-1),/Slide/);
+ const kind=light([0,0,0,255,190,185,191,255]);
+ show(kind);assert.match(messages.at(-1),/working\?/);
+ say('yes');assert.match(messages.at(-1),/restored/);
+ relay.close();const n=messages.length;show('dark');say('restart');assert.equal(messages.length,n);
+});

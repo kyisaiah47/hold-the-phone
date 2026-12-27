@@ -21,7 +21,7 @@ export async function candidates(canvas, text, progress=()=>{}) {
   const results = await detect(RawImage.fromCanvas(canvas),labels,{percentage:true, threshold:0.025});
   return {results,target};
 }
-export async function locate(canvas, text, raw) {
+export async function strict(canvas, text, raw) {
   const object=focus(raw);
   if(!object) return null;
   const {xmin,ymin,xmax,ymax,w,h}=object;
@@ -45,6 +45,30 @@ export async function locate(canvas, text, raw) {
   if(!inside(result)) return null;
   if(inside(initial) && Math.hypot((result.x-initial.x)/w,(result.y-initial.y)/h)>.22) return null;
   return result;
+}
+export async function locate(canvas,text,raw){
+  const p=await strict(canvas,text,raw);
+  if(p) return p;
+  // Require a second prediction at a different orientation before relaxing size limits.
+  const candidate = data => {
+    const a=data.results.find(r=>r.label===data.target);
+    if(!a||a.score<.095) return null;
+    const b=a.box, x=(b.xmin+b.xmax)/2, y=(b.ymin+b.ymax)/2;
+    const obj=data.results.find(r=>r.label!==data.target && r.score>.2 &&
+       x>=r.box.xmin && x<=r.box.xmax && y>=r.box.ymin && y<=r.box.ymax);
+    if(!obj || (b.xmax-b.xmin)*(b.ymax-b.ymin)>.6) return null;
+    if(data.results.some(r=>r.label!==data.target && r.score>=a.score && Object.keys(b).every(k=>b[k]===r.box[k]))) return null;
+    return {x,y,score:a.score};
+  };
+  const first=candidate(raw);
+  if(!first) return null;
+  const mirror=document.createElement('canvas');
+  mirror.width=canvas.width; mirror.height=canvas.height;
+  const ctx=mirror.getContext('2d');
+  ctx.translate(canvas.width,0);ctx.scale(-1,1);ctx.drawImage(canvas,0,0);
+  const second=candidate(await candidates(mirror,text));
+  if(!second || Math.hypot(first.x+second.x-1,first.y-second.y)>.08) return null;
+  return first;
 }
 export async function findPart(canvas,text,progress){
   return locate(canvas,text,await candidates(canvas,text,progress));

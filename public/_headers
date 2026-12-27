@@ -1,5 +1,5 @@
 /*
-  Permissions-Policy: camera=(self), microphone=()
+  Permissions-Policy: camera=(self), microphone=(self)
   Content-Security-Policy: default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://huggingface.co https://*.hf.co https://*.huggingface.co; frame-ancestors 'none'; base-uri 'none'
   Referrer-Policy: no-referrer
   X-Robots-Tag: noindex
