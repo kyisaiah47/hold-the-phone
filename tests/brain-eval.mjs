@@ -7,6 +7,7 @@ const at={ // starting points
  t:b=>b.start('toilet'),t1:b=>{b.start('toilet');b.no()},t2:b=>{b.start('toilet');b.no();b.no()},high:b=>{b.start('toilet');b.yes();b.yes()},highcause:b=>{b.start('toilet');b.yes()},
  hosefind:b=>{b.start('toilet');b.no();b.yes();b.yes()},
  c:b=>b.start('cabinet'),c2:b=>{b.start('cabinet');b.no()},side:b=>{b.start('cabinet');b.clues([{id:'wobble',value:'no'},{id:'lower',value:'no'},{id:'sticks',value:'no'},{id:'taper',value:'yes'}],'caller');b.yes()},
+ ...Object.fromEntries([['sideturn','cabinet','side',1],['depthturn','cabinet','depth',1],['doorcheck','cabinet','side',2],['wateroff','toilet','chain',0],['hosecheck','toilet','hose',2],['highcheck','toilet','high',2],['sewtest','sewing','takeup',2]].map(([k,r,cause,step])=>[k,b=>{b.start(r);Object.assign(b.s,{phase:'step',cause,step,ask:null,clues:{...b.r.causes[cause].expect}});b.repeat()}])),
  s:b=>{b.start('sewing')},s1:b=>{b.start('sewing');b.yes()},tcause:b=>{b.start('sewing');b.yes();b.clues([{id:'under',value:'yes'},{id:'drag',value:'no'}],'caller')}};
 const is=(o)=>b=>Object.entries(o).every(([k,v])=>k==='clues'?Object.entries(v).every(([a,c])=>b.s.clues[a]===c):k==='noclue'?!b.s.clues[v]:k==='step'?b.stepId===v:k==='hears'?new RegExp(v,'i').test(b.s.say.join(' ')):k==='left'?b.left().join()===v:b.s[k]===v);
 const own=[
@@ -44,7 +45,12 @@ const own=[
 ['new',"the bobby thing on my singer is making a big knotty mess under the material",{repair:'sewing',clues:{under:'yes'}}],['new',"the cabinet door drags on the bottom, whole thing's dropped",{repair:'cabinet',clues:{lower:'yes'}}],
 ['high',"is it the plastic knob thing right on top of the filler?",{step:'high-turn'}],['high',"I've got that red floppy rubber bit",{slip:'flapper'}],['high',"that",{step:'high-find'}],['high',"I already turned it",{step:'high-find'}],
 ['side',"the one that's screwed into the wood of the cabinet",{slip:'mount'}],['side',"what happens if I do the back one instead",{step:'side-find'}],['t1',"hmm maybe under, not sure",{noclue:'dip'}],
-['s1',"loops are on the top",{clues:{under:'no'},cause:'bobbin'}],['c',"well the door sticks out at me, it's not flush, hinges feel fine and it's level with the others",{cause:'depth'}],['tcause',"so I should tighten that little screw on the bobbin case?",{cause:'tension',phase:'cause'}]];
+['s1',"loops are on the top",{clues:{under:'no'},cause:'bobbin'}],['c',"well the door sticks out at me, it's not flush, hinges feel fine and it's level with the others",{cause:'depth'}],['tcause',"so I should tighten that little screw on the bobbin case?",{cause:'tension',phase:'cause'}],
+['sideturn',"okay that's done",{step:'side-turn'}],['sideturn',"hmm no the gap got worse",{step:'side-turn',hears:'undo'}],['sideturn',"now it's even wider at the top than before",{step:'side-turn',hears:'undo'}],
+['sideturn',"honestly it looks exactly the same",{step:'side-turn',hears:'one more'}],['sideturn',"yeah it's looking straighter now",{step:'door-check'}],['depthturn',"it's sticking out even more now",{step:'depth-turn',hears:'undo'}],['depthturn',"I turned it",{step:'depth-turn',hears:'what you see'}],
+['depthturn',"better, it's nearly flush",{step:'door-check'}],['doorcheck',"I've shut it",{step:'door-check'}],['doorcheck',"yep it's dead straight and nothing rubs",{phase:'done'}],['doorcheck',"nearly but it still catches a bit",{step:'side-turn'}],
+['wateroff',"okay, turned it",{step:'water-off'}],['wateroff',"it's off, the hissing's stopped",{step:'chain-find'}],['wateroff',"it's still filling",{step:'water-off'}],['hosecheck',"okay it's full",{step:'hose-check'}],['hosecheck',"it's gone dead quiet",{phase:'done'}],
+['highcheck',"it's going over even more now",{step:'high-check',hears:'other way'}],['sewtest',"done, sewed a line",{step:'sew-test'}],['sewtest',"oh wow, it's all clean underneath",{phase:'done'}]];
 export const cases=process.env.SET?(await import(process.env.SET)).default:own;
 let pass=0,n=0,ms=[],usd=0,bad=[];
 const part=(process.argv[4]||'0/1').split('/').map(Number);const jobs=cases.flatMap((c,i)=>Array(runs).fill([i,...c])).filter((_,i)=>i%part[1]===part[0]);

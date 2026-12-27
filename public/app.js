@@ -24,6 +24,8 @@ addEventListener('resize',()=>{stage?.resize();fit()});
 // ---------- marker rings, crosses and names, drawn on top of the model ----------
 let marks=[];
 const loop=(x,y,r)=>{let d='';for(let a=-2.2;a<4.7;a+=.18){const k=1+.11*(a+2.2)/6.9-.05*Math.sin(a*2);d+=(d?'L':'M')+(x+r*k*Math.cos(a)).toFixed(1)+' '+(y+r*.94*k*Math.sin(a)).toFixed(1)}return d};
+// a curved arrow that says which way to turn
+const arrow=(x,y,r,s)=>{let d='';for(let i=0;i<=30;i++){const a=-Math.PI/2+s*(-2.1+i*.14);d+=(i?'L':'M')+(x+r*Math.cos(a)).toFixed(1)+' '+(y+r*Math.sin(a)).toFixed(1)}const e=-Math.PI/2+s*2.1,h=Math.max(12,r*.34),X=x+r*Math.cos(e),Y=y+r*Math.sin(e),t=e+s*Math.PI/2;for(const k of [2.5,-2.5])d+=`M${X.toFixed(1)} ${Y.toFixed(1)}L${(X+h*Math.cos(t+k)).toFixed(1)} ${(Y+h*Math.sin(t+k)).toFixed(1)}`;return d};
 const cross=(x,y,r)=>`M${x-r} ${y-r*.9}Q${x} ${y+2} ${x+r} ${y+r*.95}M${x+r*.95} ${y-r}Q${x+2} ${y} ${x-r*.95} ${y+r}`;
 function mark(list){const k=JSON.stringify(list);if(k===mark.k)return;mark.k=k;marks=list;$('#marks').innerHTML=list.map(m=>`<g class="${m.kind}"><path class="edge"/><path class="ink" pathLength="1"/>${m.name?'<line/>':''}</g>`).join('');
  $('#tags').innerHTML=list.map((m,i)=>m.name?`<${m.tap?'button':'span'} class="tag ${m.kind}" data-part="${m.part}">${esc(m.name)}</${m.tap?'button':'span'}>`:'').join('')}
@@ -31,7 +33,7 @@ function drawMarks(){
  requestAnimationFrame(drawMarks);if(!stage||!marks.length)return;
  const box=$('#stage').getBoundingClientRect(),G=$('#marks').children,T=[...$('#tags').children];let ti=0;const put=[];
  marks.forEach((m,i)=>{const a=stage.anchor(m.part),g=G[i],tag=m.name?T[ti++]:null,off=!a||!a.visible;g.style.opacity=off?0:1;if(tag)tag.style.opacity=off?0:1,tag.style.pointerEvents=off?'none':'';if(off)return;
-  const r=Math.max(m.kind==='maybe'?9:20,Math.min(m.kind==='maybe'?14:74,a.r*1.25+5)),d=m.kind==='bad'?cross(a.x,a.y,Math.min(r,34)):loop(a.x,a.y,r);
+  const r=Math.max(m.kind==='maybe'?9:20,Math.min(m.kind==='maybe'?14:74,a.r*1.25+5)),d=m.kind==='bad'?cross(a.x,a.y,Math.min(r,34)):m.turn?arrow(a.x,a.y,r,m.turn==='cw'?1:-1):loop(a.x,a.y,r);
   g.children[0].setAttribute('d',d);g.children[1].setAttribute('d',d);if(tag)put.push({a,r,tag,line:g.children[2],w:tag.offsetWidth,h:tag.offsetHeight})});
  // Names sit beside their part and never on top of each other or a panel.
  const I=area(box);put.sort((p,q)=>p.a.y-q.a.y);const cx=put.reduce((s,p)=>s+p.a.x,0)/(put.length||1),used=[];
@@ -115,18 +117,20 @@ function paint(){
  p.push(`<div id="say" class="n${Math.min(4,Math.ceil(s.say.join(' ').length/75))}">`+(lone?lone.slice(1):s.say).map((t,i)=>`<p data-t="${esc(lone?s.say[0]:t)}" class="${i===big&&big?'ask':''}">${esc(t)}</p>`).join('')+'</div>');
  const acts={open:btn('yes','Yes','big')+btn('no','Not yet','ghost'),ask:btn('yes','Yes','big')+btn('no','No','big'),cause:btn('yes','Let’s fix it','big'),paused:btn('resume','Go on','big'),stuck:btn('back','Go back one','big'),stop:btn('fresh','Start over','ghost')};
  let a=acts[ph]||'';
- if(ph==='step')a=step.kind==='find'?'<small class="tapit">Say it, or tap the part you’re on.</small>':btn('yes',step.kind==='check'?'Yes':'Done','big')+btn('no',step.kind==='check'?'No':'Not yet','ghost');
+ if(ph==='step')a=step.kind==='find'||s.slip?'<small class="tapit">Say it, or tap the part you’re on.</small>':step.tune?btn('yes','Better','big')+btn('same','Same','ghost')+btn('worse','Worse','ghost'):(([y,n])=>btn('yes',y,'big')+btn('no',n,'ghost'))(step.btns||(/^(Tell|What)/.test(step.ask)?['Done','Not yet']:['Yes','No']));
+ if(ph==='cause'&&s.also)a+=btn('no','Not now','ghost');
  if(ph==='step'||ph==='ask')a+=btn('why','Why?','link');
- if(ph==='step')a+='<button class="link" id="answers">'+(B.classList.contains('answers')?'Hide my answers':'Change an answer')+'</button>';
+ const told=Object.keys(s.clues).length;if(!told||ph==='done'||ph==='listen')B.classList.remove('answers');
+ if(told&&['step','ask','cause','stuck'].includes(ph))a+='<button class="link'+(ph==='step'?'':' phoneonly')+'" id="answers">'+(B.classList.contains('answers')?'Hide my answers':'Change an answer')+'</button>';
  if(!r&&ph!=='stop')a=`<div class="picks">${Object.entries(repairs).map(([k,x])=>`<button data-pick="${k}"><img src="/stills/${k}.webp" alt=""><b>${esc(x.name)}</b></button>`).join('')}</div>`;
  if(ph==='done')a=recap()+btn('fresh','Fix something else','big');
- p.push(`<div class="acts">${a}</div>`);
+ p.push(`<div class="acts${step?.tune&&ph==='step'&&!s.slip?' three':''}">${a}</div>`);
  if(step)p.push(`<small class="src">From ${step.src.map(k=>`<a href="${sources[k][1]}" target="_blank" rel="noreferrer">${esc(sources[k][0])}</a>`).join(' and ')}</small>`);
  const k=p.join('');if(k!==last.k){$('#talking').innerHTML=k;last.k=k;if(s.v!==last.v){$('#talking').classList.remove('new');void $('#talking').offsetWidth;$('#talking').classList.add('new')}last.v=s.v}
  board();stepsBar();show3d();ear();stage?.resize();requestAnimationFrame(fit);
 }
-function recap(){const L=V.log,n=k=>L.filter(k).length,r=repairs[V.repair],out=Object.keys(r.causes).length-1,c=n(x=>x.kind==='touch'&&r.causes[V.cause]?.steps.some(id=>r.steps[id].not?.[x.part])),re=n(x=>x.kind==='reopen');
- return `<ul class="recap"><li><b>${esc(r.causes[V.cause].name)}</b> was the cause</li><li><b>${out}</b> other cause${out>1?'s':''} ruled out</li>${c?`<li><b>${c}</b> wrong part${c>1?'s':''} caught in time</li>`:''}${re?`<li><b>${re}</b> answer${re>1?'s':''} you changed</li>`:''}</ul>`}
+function recap(){const L=V.log,n=k=>L.filter(k).length,r=repairs[V.repair],out=Object.keys(r.causes).filter(id=>id!==V.cause&&!(V.fixed||[]).includes(id)&&why(id)).length,c=n(x=>x.kind==='touch'&&r.causes[V.cause]?.steps.some(id=>r.steps[id].not?.[x.part])),re=n(x=>x.kind==='reopen');
+ return `<ul class="recap">${(V.fixed||[V.cause]).map(id=>`<li><b>${esc(r.causes[id].name)}</b> put right</li>`).join('')}${out?`<li><b>${out}</b> cause${out>1?'s':''} your answers ruled out</li>`:''}${c?`<li><b>${c}</b> wrong part${c>1?'s':''} caught in time</li>`:''}${re?`<li><b>${re}</b> answer${re>1?'s':''} you changed</li>`:''}</ul>`}
 function why(id){const r=repairs[V.repair],c=r.causes[id];if(V.tried.includes(id))return 'Tried, and it still happens';for(const [k,v] of Object.entries(c.expect))if(V.clues[k]&&V.clues[k]!==v)return r.clues[k][V.clues[k]];return ''}
 function board(){
  const el=$('#case'),r=repairs[V.repair];const slim=['step','done','hold','paused'].includes(V.phase)&&V.cause;el.hidden=!r||V.phase==='stop'||(slim&&!B.classList.contains('answers'));B.classList.toggle('board',!el.hidden);if(el.hidden)return;
@@ -141,23 +145,23 @@ async function show3d(){
  const s=V,r=repairs[s.repair];$('#ways').hidden=!(r&&s.phase==='step'&&!s.slip);
  if(!r){$('#view').hidden=true;mark([]);return}
  $('#view').hidden=false;
-if(last.step!==s.stepId)way='right';const key=[s.repair,s.phase,s.ask,s.cause,s.stepId,s.slip,way].join();if(key===last.s)return;const before=last;last.s=key;
+if(last.step!==s.stepId)way='right';const key=[s.repair,s.phase,s.ask,s.cause,s.stepId,s.slip,s.flip,way].join();if(key===last.s)return;const before=last;last.s=key;
  const st=await model(s.repair);if(!st||last.s!==key)return;stage.resize();fit();
  const newStep=before.step!==s.stepId;last.step=s.stepId;
  document.querySelectorAll('#ways button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.way===way));
  if(s.phase==='ask'){const c=r.clues[s.ask],k=Object.entries(r.causes).find(([,x])=>x.key===s.ask&&x.expect[s.ask]==='yes')||Object.entries(r.causes).find(([,x])=>x.key===s.ask);st.symptom(k?k[0]:null);st.focus([c.part]);st.look(c.view,{ms:900});mark([{part:c.part,kind:'good',name:'Look here'}])}
  else if(s.phase==='cause'){st.focus(null);const k=r.clues[r.causes[s.cause].key];if(s.cause==='tension'&&!calm)st.demo('trace','right');else{st.symptom(s.cause);st.look(k?.view||r.view,{ms:1100})}mark([])}
  else if(s.phase==='step'){const p=r.steps[s.stepId];
-  st.demo(s.stepId,s.slip?'wrong':way);st.look(p.find||p.view,{ms:newStep?1000:600});
+  const turned=s.flip&&p.flip&&way==='right'&&!s.slip;st.demo(turned?r.causes[s.cause].steps[s.step-1]:s.stepId,s.slip?'wrong':way);st.look(p.find||p.view,{ms:newStep?1000:600});
   if(s.slip){st.focus([p.part,s.slip]);mark([{part:s.slip,kind:'bad',name:r.parts[s.slip].name},{part:p.part,kind:'good',name:r.parts[p.part].name,tap:true}])}
   else if(p.kind==='find'){st.focus(null);mark([{part:p.part,kind:'maybe',name:r.parts[p.part].name,tap:true},...Object.keys(p.not||{}).slice(0,3).map(k=>({part:k,kind:'maybe',name:r.parts[k].name,tap:true}))].sort((a,b)=>a.part<b.part?-1:1))}
-  else{st.focus([p.part]);mark([{part:p.part,kind:way==='wrong'?'bad':'good',name:way==='wrong'?null:r.parts[p.part].name}])}}
+  else{st.focus([p.part]);mark([{part:p.part,kind:way==='wrong'?'bad':'good',name:way==='wrong'?null:r.parts[p.part].name,turn:way==='right'?turned?'ccw':p.turn:null}])}}
  else if(s.phase==='done'){st.finish(r.causes[s.cause]?.steps.at(-1));st.focus(null);st.look('whole',{ms:1300});mark([])}
  else {st.focus(null);st.look(r.view,{ms:900});mark([]);if(s.phase==='open')st.reset()}
 }
 $('#ways').onclick=e=>{const w=e.target.dataset.way;if(w){way=w;last.step=V.stepId;show3d()}};
 $('#talking').onclick=e=>{const b=e.target.closest('button');if(!b)return;note='';if(line?.busy)line.hush();if(b.id==='answers'){B.classList.toggle('answers');last.k='';paint();stage?.resize();return}if(b.dataset.pick)send({type:'pick',id:b.dataset.pick});else if(b.dataset.act)send({type:b.dataset.act})};
-$('#case').onclick=e=>{const b=e.target.closest('[data-clue]');if(b)send({type:'clue',id:b.dataset.clue,value:b.dataset.value})};
+$('#case').onclick=e=>{const b=e.target.closest('[data-clue]');if(b)B.classList.remove('answers'),send({type:'clue',id:b.dataset.clue,value:b.dataset.value})};
 // ---------- joining from another device ----------
 $('#join').onclick=async()=>{const url=location.origin+'/call#'+code,d=$('#share');const {qr}=await import('/engine/qr.js');
  d.innerHTML=`<h2>Put the call on your phone</h2><p>Scan this. Your phone becomes the call, and this page follows along.</p>${qr(url)}<p>Or open <b>${location.host}/call</b> and enter</p><strong>${code}</strong><small>A real phone number isn’t open to the public yet. It will use the same code.</small><button class="big">Done</button>`;

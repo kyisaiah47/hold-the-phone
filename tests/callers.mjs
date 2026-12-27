@@ -13,7 +13,12 @@ export const scripts={
   {say:"Got it, I'm holding the thick tube in the middle.",want:/let go/i},
   {say:"Sorry. Okay, now I have the thin bendy hose.",want:/clip/i},
   {say:"Done, it's clipped on.",want:/quiet/i},
-  {say:"Yes, it's gone completely quiet.",phase:'done'}],
+  {say:"Yes, it's gone completely quiet.",want:/chain is pulled tight/i,phase:'cause'},
+  {say:"Oh, right. Yes, let's do that too.",want:/clockwise/i},
+  {say:"Okay, it's off again. The filling stopped.",want:/pinch/i},
+  {say:"I've got the metal chain, up by the lever.",want:/loose links/i},
+  {say:"I moved the clip, and the flap lies flat now.",want:/water back on/i},
+  {say:"Yes, it dropped flat and it's quiet.",phase:'done'}],
  cabinet:[
   {say:"My kitchen cabinet door sticks out further than the one next to it."},
   {say:"No, the hinge doesn't move, it's solid."},
@@ -22,7 +27,8 @@ export const scripts={
   {say:"Yes, let's do it."},
   {say:"I'm on the front screw, the one near the door.",want:/back|rear/i},
   {say:"Okay, the back one now."},
-  {say:"Yes, it moved the right way."},
+  {say:"Hmm, no, it got worse. It sticks out even more.",want:/undo/i},
+  {say:"Yes, that's better. It's nearly flush.",want:/rubbing/i},
   {say:"Yes, it lines up.",phase:'done'}],
  sewing:[
   {say:"There's a huge bird's nest of thread under my fabric."},

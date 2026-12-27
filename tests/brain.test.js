@@ -6,11 +6,11 @@ const pick=(a,r)=>a[Math.floor(r()*a.length)],seeded=n=>()=>(n=Math.imul(n^n>>>1
 test('random callers never get past the rules',()=>{
  const reached=new Set(),causes=new Set(),unrecorded=new Set();let turns=0,stopped=0;
  for(let n=1;n<=3000;n++){const r=seeded(n*7919),b=new Brain();b.hello();b.start(pick(Object.keys(repairs),r));
-  for(let i=0;i<40;i++){const was=structuredClone(b.s),step=b.step,id=b.stepId,R=b.r;if(!R)b.start(pick(Object.keys(repairs),r));
-   const parts=Object.keys(b.r.parts),clues=Object.keys(b.r.clues),right=b.step?.part,a=pick(['yes','yes','yes','no','touch','right','right','clue','back','why','pause','resume','hear'],r);let part;
+  for(let i=0;i<40;i++){const was={...b.s},step=b.step,id=b.stepId,R=b.r;if(!R)b.start(pick(Object.keys(repairs),r));
+   const parts=Object.keys(b.r.parts),clues=Object.keys(b.r.clues),right=b.step?.part,a=pick(["yes","yes","yes","no","worse","same","touch",'right','right','clue','back','why','pause','resume','hear'],r);let part;
    if(a==='touch')b.touch(part=pick(parts,r),'caller');else if(a==='right')right&&b.touch(part=right,'page');
    else if(a==='clue')b.clues([{id:pick(clues,r),value:pick(['yes','no'],r)}],'page');
-   else if(a==='hear')b.hear('something',{intent:pick(['yes','no','go','different','stop','other','back','unclear'],r),clues:r()<.3?[{id:pick(clues,r),value:'yes',quote:'q'}]:[],touching:r()<.4?pick(parts,r):null});
+   else if(a==='hear')b.hear('something',{intent:pick(["yes","no","done","worse","same","go","different","stop","other","back","unclear"],r),clues:r()<.3?[{id:pick(clues,r),value:'yes',quote:'q'}]:[],touching:r()<.4?pick(parts,r):null});
    else a==='why'?b.why():b[a]('caller');
    turns++;const s=b.s;
    if(s.phase==='step'){reached.add(b.stepId);causes.add(s.cause);
@@ -35,3 +35,26 @@ test('random callers never get past the rules',()=>{
 test('every step names a source, a part, a wrong way',()=>{for(const r of Object.values(repairs))for(const [id,s] of Object.entries(r.steps)){
  assert.ok(s.src.length&&s.src.every(k=>sources[k]?.[1].startsWith('https://')),id);assert.ok(r.parts[s.part],id);assert.ok(s.kind==='find'?Object.keys(s.not).length:s.wrong,id);for(const k in s.not||{})assert.ok(r.parts[k],id+k)}});
 test('danger always wins',()=>{for(const t of ['I can smell gas','there are sparks']){const b=new Brain();b.start('toilet');b.hear(t,{intent:'yes',clues:[]});assert.equal(b.s.phase,'stop',t);b.yes('caller');}});
+const talk=(b,...l)=>l.map(m=>b.hear(m.t||'x',{intent:'answer',clues:[],...m}).join(' '));
+const c=(id,value)=>({id,value,quote:'x'});
+test('water left off is turned back on after a changed answer',()=>{
+ const b=new Brain();b.start('toilet');talk(b,{clues:[c('spill','no'),c('dip','no'),c('taut','yes')]},{intent:'yes'},{intent:'yes'});
+ assert.equal(b.stepId,'chain-find');talk(b,{clues:[c('dip','yes')]});assert.equal(b.s.cause,'hose');
+ talk(b,{intent:'yes'},{touching:'hose'});const [x]=talk(b,{intent:'yes'});assert.equal(b.stepId,'hose-check');assert.match(x,/turn the water back on/);
+ const [y]=talk(b,{intent:'yes'});assert.equal(b.s.cause,'chain');assert.match(y,/chain is pulled tight/);
+ const later=new Brain(structuredClone(b.s));later.no('caller');assert.equal(later.s.phase,'done');assert.equal(later.s.cause,'hose');
+ talk(b,{intent:'yes'});assert.equal(b.stepId,'water-off')});
+test('water already off is not asked for twice',()=>{
+ const b=new Brain();b.start('toilet');talk(b,{clues:[c('spill','no'),c('dip','no'),c('taut','yes')]},{intent:'yes'},{intent:'yes'});
+ talk(b,{clues:[c('taut','no')]});const [x]=talk(b,{intent:'yes'});assert.equal(b.stepId,'drain');assert.match(x,/still off/)});
+test('done never passes a check, only what they see does',()=>{
+ for(const [id,r] of Object.entries(repairs))for(const [cause,k] of Object.entries(r.causes))k.steps.forEach((st,i)=>{const p=r.steps[st];if(p.kind!=='check'&&!p.look&&!p.tune)return;
+  const b=new Brain();b.start(id);Object.assign(b.s,{phase:'step',cause,step:i,clues:{...k.expect}});talk(b,{intent:'done'});assert.equal(b.stepId,st,st);assert.equal(b.s.phase,'step')})});
+test('worse undoes the turn, twice worse or three times the same rechecks the screw',()=>{
+ for(const cause of ['side','depth','height']){const mk=()=>{const b=new Brain();b.start('cabinet');Object.assign(b.s,{phase:'step',cause,step:1,clues:{...repairs.cabinet.causes[cause].expect}});return b};
+  let b=mk();assert.match(b.line,/ clockwise/);const [x]=talk(b,{intent:'worse'});assert.match(x,/Undo.*anticlockwise/);assert.equal(b.stepId,cause+'-turn');talk(b,{intent:'worse'});assert.equal(b.stepId,cause+'-find');
+  b=mk();talk(b,{intent:'same'},{intent:'same'},{intent:'same'});assert.equal(b.stepId,cause+'-find');
+  b=mk();const [q]=talk(b,{intent:'no'});assert.match(q,/same as before, or worse/);talk(b,{intent:'yes'});assert.equal(b.stepId,'door-check');talk(b,{intent:'no'});assert.equal(b.stepId,cause+'-turn')}});
+test('a wrong part gets one question, not two',()=>{
+ const b=new Brain();b.start('sewing');Object.assign(b.s,{phase:'step',cause:'tension',step:0,clues:{under:'yes',drag:'no'}});
+ const [x]=talk(b,{touching:'needle'});assert.equal(x.split('?').length-1,1);const [y]=talk(b,{intent:'yes'});assert.equal(y,'Not yet. Which part are you on now?')});

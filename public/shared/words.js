@@ -27,7 +27,10 @@ export function match(text,state){
  else if(has(t,'repeat','again','say that','what was that'))m.intent='repeat';
  else if(has(t,'different','doesn\'t look like','not the same'))m.intent='different';
  else if(has(t,'go on','continue','ready','carry on'))m.intent='go';
+ else if(state.phase==='step'&&has(t,'worse','wrong way','wider','bigger'))m.intent='worse';
+ else if(state.phase==='step'&&has(t,'the same','no change','no different','nothing changed'))m.intent='same';
  else if(has(t,'no','nope','not yet','still','didn\'t'))m.intent='no';
- else if(has(t,'yes','yeah','yep','ok','okay','done','sure','it is','it did'))m.intent='yes';
+ else if(has(t,'yes','yeah','yep','it is','it did'))m.intent='yes';
+ else if(has(t,'ok','okay','done','sure'))m.intent='done';
  return m;
 }

@@ -26,7 +26,7 @@ try{await p.goto(url);await p.waitForTimeout(film?3500:1500);if(film){t0=Date.no
   if(L.tap){await idle();await p.click(L.tap);await p.waitForTimeout(500);continue}
   if(L.cut){await p.waitForFunction(()=>document.querySelector('#bar').dataset.mode==='speak',null,{timeout:9000});await p.waitForTimeout(L.cut)}else await idle(film?800:400);
   const was=await state(),end=await p.evaluate(([b,t])=>window.__say(b,t),[readFileSync(clip(L.say)).toString('base64'),L.say]);
-  await p.waitForFunction(n=>window.__t.out.length>n,was.n,{timeout:15000}).catch(()=>bad.push('no answer to: '+L.say));
+  await p.waitForFunction(n=>window.__t.out.length>n,was.n,{timeout:15000}).catch(()=>{throw Error('no answer to: '+L.say)});
   await p.waitForTimeout(350);const now=await state(),o=await p.evaluate(n=>window.__t.out.slice(n).map(x=>x.at),was.n),cutAt=L.cut?await p.evaluate(()=>window.__t.out.some(x=>x.cut)):null;
   const ok=(!L.want||L.want.test(now.say+' '+now.phase))&&(!L.phase||L.phase===now.phase);rows.push({said:L.say,heard:now.you,answer:now.say,ms:(o[0]??0)-end,ok,how:`${read?.model} ${read?.ms} ms${read?.early?' early':''}`});if(!ok)bad.push(`"${L.say}" gave "${now.say}" (${now.phase})`);if(L.cut&&!cutAt)bad.push('did not stop talking when cut off');
   if(process.env.STILLS)await p.screenshot({path:`${out}/${name}-${size}-${rows.length}.png`})}
@@ -41,6 +41,7 @@ if(film&&T){const R=24000,end=Date.now(),mix=new Float32Array(Math.ceil((end-t0)
  for(const q of T.caller){const u=readFileSync(clip(q.text)),d=u.indexOf('data')+8,x=new Int16Array(new Uint8Array(u.subarray(d,d+((u.length-d)&~1))).buffer);add(q.at,x,24000,q.len,.85)}
  const pcm=Buffer.alloc(mix.length*2);mix.forEach((v,i)=>pcm.writeInt16LE(Math.max(-1,Math.min(1,v))*32767|0,i*2));writeFileSync(out+'/mix.pcm',pcm);
  const list=frames.map(([t,f],i)=>`file '${f}'\nduration ${Math.max(.001,(frames[i+1]?.[0]??t+1)-t).toFixed(4)}`).join('\n');writeFileSync(out+'/list.txt',list);const lead=Math.max(0,frames[0][0]-t0/1000);
- sh('ffmpeg',['-y','-loglevel','error','-f','concat','-safe','0','-i',out+'/list.txt','-ss',lead.toFixed(3),'-f','s16le','-ar','24000','-ac','1','-i',out+'/mix.pcm','-vf','scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30','-c:v','libx264','-crf','19','-preset','fast','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-shortest',`${out}/${name}-${size}.mp4`]);
+ const w=size==='phone'?780:1920,h=size==='phone'?56:64;sh('magick',['-size',`${w}x${h}`,'xc:#14213d','-fill','white','-font','/System/Library/Fonts/Supplemental/Arial.ttf','-pointsize',size==='phone'?'25':'28','-gravity','center','-annotate','0','The caller here is a computer voice. The app is running live.',out+'/label.png']);
+ sh('ffmpeg',['-y','-loglevel','error','-f','concat','-safe','0','-i',out+'/list.txt','-ss',lead.toFixed(3),'-f','s16le','-ar','24000','-ac','1','-i',out+'/mix.pcm','-i',out+'/label.png','-filter_complex',`[0:v]scale=${w}:-2,fps=30,pad=iw:ih+${h}[v];[v][2:v]overlay=0:H-${h}[o]`,'-map','[o]','-map','1:a','-c:v','libx264','-crf','19','-preset','fast','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-shortest',`${out}/${name}-${size}.mp4`]);
  console.log('film',frames.length,'frames')}
 process.exit(bad.length?1:0);

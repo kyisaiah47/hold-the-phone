@@ -29,7 +29,7 @@ async function relay(req,env,ctx){
 export default {
  async fetch(req,env,ctx){
   const u=new URL(req.url),p=u.pathname;
-  if(p==='/api/room'&&req.method==='POST'){const who=await visitor(req,env);if(!await meter(env).tries('new'+who,60))return json({error:'Too many sessions today'},429);return json({code:await fresh(env,who)})}
+  if(p==='/api/room'&&req.method==='POST'){const who=await visitor(req,env);if(!await meter(env).tries('new'+who,+env.DAY_ROOMS||60))return json({error:'Too many sessions today'},429);return json({code:await fresh(env,who)})}
   const m=p.match(/^\/api\/room\/(\d{5})(\/say\/\d+)?$/);
   if(m){
    if(req.headers.get('Upgrade')==='websocket'){const o=req.headers.get('Origin');if(!o||new URL(o).host!==u.host)return json({error:'Wrong page'},403);
