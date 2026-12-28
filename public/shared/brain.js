@@ -12,6 +12,7 @@ export const HELLO="Hi, you've reached Hold the Phone. I'm an AI helper. Tell me
 export const notNow=n=>/[^s]s$/.test(n)?`Those are the ${n}. Leave them alone for now.`:`That's the ${n}. Leave it alone for now.`;
 // "Start over" works everywhere, even after a safety stop.
 const RESTART=/\b(start (it |this )?(all )?over|start from scratch|start fresh|(a |another )?(new|different) repair)\b(?!.*\?)/i;
+const OUT=/\bunplugged\b|\bplug(['’]?s| is) out\b|\bpulled (the |its |that )?plug\b/i,INN=/^\W*(is|are|should|does|do|did|how|why|what)\b|\b(plugged (back )?in|back in|still|was|were|before|earlier|almost|nearly|half|should|supposed|think|guess|hope|probably)\b/i;
 const HAVE=/\b(got|have|bought|found|here['’]?s|ready)\b/i,LATER=/\b(have to|need|going to|gonna|will|when|if|tomorrow|later|soon|buy)\b|['’]ll\b|\?/i,INHAND='Do you have the new flapper in your hand?';
 const WHICH=/(^|[,.!?] *|\b(so|and|but|um|wait) )which\b[^.!?]*\?|what do you mean|where(['’]s| is) (it|that|the)\b/i;
 const AGAIN='Say start over once it is safe.';
@@ -243,6 +244,8 @@ export class Brain{
    return this.#say(...lead,...this.s.say);
   }
   if(!s.repair)return this.#say(...lead,MENU);
+  // Said in plain words, unplugged is a yes, also when the reader files it as a general answer. Doubt, a plan or a question is not.
+  if(s.phase==='open'&&['answer','describe','done','unclear'].includes(m.intent)&&OUT.test(text)&&!NOT.test(text)&&!UNSURE.test(text)&&!LATER.test(text)&&!INN.test(text))m={...m,intent:'yes'};
   if(m.intent==='back')return this.back();
   if(m.intent==='repeat')return this.repeat();
   if(m.intent==='but'&&s.phase==='step'&&!s.slip)return this.but(who,m.clues);
