@@ -74,10 +74,11 @@ flowchart LR
 
 | What we measured | Result |
 |---|---|
-| Understanding 92 caller sentences, free models | 89 of 92, middle reply 0.5 s |
+| Understanding 92 caller sentences, free models | 89 of 92, then 86 on a slower evening. Middle reply 0.5 s, then 2.0 s |
+| Understanding 60 sentences kept apart from the work, free models | 53 of 60 |
 | The same sentences, paid models | 89 of 92 |
 | The same sentences, word matcher only | 70 of 92 |
-| Whole repairs by computer voice on the staging site | Toilet and cabinet clean. Sewing machine finishes but needs a clean rerun. Middle wait 2.0 to 3.5 s, slowest 5.5 s |
+| Whole repairs by computer voice on the staging site | All three finish clean, December 27. Middle wait 3.0 to 4.6 s, slowest 10.6 s. The toilet run is from the build just before the last fix, which only touches the sewing machine |
 | Simulated ConversationRelay connection | 47 of 47 checks, not a real call |
 | Every step of all 11 causes, right and wrong way | 11 of 11 |
 

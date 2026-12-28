@@ -10,20 +10,20 @@ The app now runs on Cloudflare's free daily allowance. The paid OpenAI and Anthr
 
 | Test | Result |
 |---|---|
-| Rule tests, `npm test` | 60 of 60 passed |
-| Understanding our own 92 sentences | 89 of 92. Middle reply 0.5 s, slowest 2.6 s. One of the three misses was fixed afterwards and passes alone. The full set was not rerun |
+| Rule tests, `npm test` | 61 of 61 passed |
+| Understanding our own 92 sentences | 86 of 92 on the evening of December 27, 89 of 92 that morning. Middle reply 2.0 s, against 0.5 s. Two of the six misses came from the free model answering too late |
 | The same 92, paid models | 89 of 92 |
 | The same 92, word matcher only | 70 of 92 |
-| Understanding 60 held-out sentences | Not run yet on the free models. Paid models scored 59, and 57 in a run before it |
-| Cabinet by computer voice, staging | 2 of 2 clean, 10 turns each. Middle wait 2.0 and 3.5 s, slowest 5.5 s. On builds before the last fixes |
-| Toilet by computer voice, staging | Clean, 18 of 18 turns. Middle wait 2.5 s, slowest 4.4 s. On a build before the last fixes |
-| Sewing machine by computer voice, staging | Finished with one misheard word ("food" for "foot"), since fixed. The rerun was cut short by our own visitor limit on its last line |
+| Understanding 60 held-out sentences | 53 of 60 on the free models. In five of the seven misses the word matcher had to answer, because the model was too late or failed. Paid models scored 59, and 57 in a run before it |
+| Cabinet by computer voice, staging | Clean, 10 of 10 turns. Middle wait 3.0 s, slowest 4.5 s. Also clean on the build before, 4.8 and 5.9 s |
+| Toilet by computer voice, staging | Clean, 18 of 18 turns. Middle wait 4.6 s, slowest 10.6 s. On the build just before the last fix. On the current build it was only checked in text, also clean, because a third voice run would have passed our visitor limit |
+| Sewing machine by computer voice, staging | Clean, 12 of 12 turns, after a fix. Middle wait 4.3 s, slowest 7.3 s. The run before the fix went wrong from its second sentence |
 | Reaching the visitor limit on staging | The page says "Listening is off. Tap an answer or type below." A typed toilet case still reached the right cause |
 | Paid keys while `PAID_AI` is off | Never called, whatever else fails |
-| Simulated Twilio connection, local | 47 of 47 passed, including calling back into a repair, a dropped line that rejoins, a failed session that connects once more, and a check that we send only message types Twilio accepts. This is not a call |
+| Simulated Twilio connection, local | 47 of 47 passed, including calling back into a repair, a dropped line that rejoins, a failed session that connects once more, and a check that we send only message types Twilio accepts. This is not a call. Not rerun since the last sewing fix |
 | Cost of one pass over 92 sentences | 1,304 of the 10,000 free units a day |
 
-Free listening is slower than the paid version was: 2.0 to 3.5 s for a usual reply, against 1.5 to 1.7 s. On a real call Twilio does the listening, so those waits do not carry over. Real call timings are unknown.
+Free listening is slower than the paid version was: 3.0 to 4.6 s for a usual reply on the evening of December 27 and 2.0 to 3.5 s earlier that day, against 1.5 to 1.7 s. The free service was slow that evening. The two reading tests also ran at the same time as each other, which may have added to their waits. They ran on the build just before the last fix. On a real call Twilio does the listening, so those waits do not carry over. Real call timings are unknown.
 
 ## Earlier results that did not change with the models
 
@@ -44,15 +44,18 @@ The voice scripts include an interruption, a changed answer and a wrong part. Th
 - "Okay the hose is up in the air now" repeats the clip step. It is safe but annoying.
 - "Nah, leave it for now" pauses when the caller meant only that part.
 - Three of the 30 slips are misread.
+- When the free model takes longer than 4.5 s, the word matcher answers instead. It misses sentences that say two or three things at once.
+- "Can't tell" was taken as a no in two test sentences.
 - Five newer lines about replacing a flapper have no recording, so the web page reads them in the device's own voice. The phone line is not affected.
-- With the paid models, the slowest sentence in the reading test took 6.7 s. On the free ones it was 2.6 s.
+- With the paid models, the slowest sentence in the reading test took 6.7 s. On the free ones it was 2.6 s in the morning. In the evening some passed our 4.5 s limit and fell back to the word matcher.
 
 **About the 60 held-out sentences:** the first run scored 58. We then fixed rules after seeing the misses, so later scores are no longer a clean blind test.
 
 ## Failures found by voice and fixed
 
-Moving to the free models exposed four more, all fixed:
+Moving to the free models exposed five more, all fixed:
 
+- "Yes, it's unplugged" was filed as a general answer, so the sewing repair asked again and every later answer landed on the wrong question. Plain words now count. "It's not unplugged" still does not.
 - A silent microphone sent nothing, so the app waited forever for a pause.
 - A room that had gone to sleep woke up without its listening permission, and handed over to the browser in the middle of a sentence.
 - The listening model sometimes hung. A second try now starts after 1.8 s. If a sentence is still lost, the voice says "I didn't catch that" and asks again.
