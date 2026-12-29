@@ -1,7 +1,7 @@
 // One whole repair by voice in a real browser, silent on this computer. The caller is a synthetic voice fed in as the microphone.
 // node tests/voice.mjs [script] [url] [out] [desk|phone]   Add FILM=1 to record picture and sound.
-import {chromium} from 'playwright-core';import {mkdirSync,writeFileSync,readFileSync,existsSync,rmSync} from 'node:fs';import {execFileSync as sh} from 'node:child_process';import {scripts} from './callers.mjs';
-const [name='toilet',url='http://localhost:8799',out='/tmp/htp-docs/voice',size='desk']=process.argv.slice(2),S=scripts[name],film=!!process.env.FILM,noise=+(process.env.NOISE||0);mkdirSync(out+'/clips',{recursive:true});
+import {chromium} from 'playwright-core';import {mkdirSync,mkdtempSync,writeFileSync,readFileSync,existsSync,rmSync} from 'node:fs';import {execFileSync as sh} from 'node:child_process';import {scripts} from './callers.mjs';
+const [name='toilet',url='http://localhost:8799',out=mkdtempSync('/tmp/htp-voice-'),size='desk']=process.argv.slice(2),S=scripts[name],film=!!process.env.FILM,noise=+(process.env.NOISE||0);mkdirSync(out+'/clips',{recursive:true});
 const clip=t=>{const f=`${out}/clips/${t.toLowerCase().replace(/[^a-z]+/g,'-').slice(0,70)}.wav`;if(!existsSync(f)){sh('say',['-v',process.env.CALLER||'Samantha','-r','185','--data-format=LEI16@24000','-o',f,t])}return f};
 const W=size==='phone'?{width:390,height:844}:{width:1440,height:900};
 const b=await chromium.launch({args:['--mute-audio','--use-angle=metal','--enable-gpu','--autoplay-policy=no-user-gesture-required'],channel:existsSync(chromium.executablePath())?undefined:'chrome'});
@@ -44,4 +44,7 @@ if(film&&T){const R=24000,end=Date.now(),mix=new Float32Array(Math.ceil((end-t0)
  const w=size==='phone'?780:1920,h=size==='phone'?56:64;sh('magick',['-size',`${w}x${h}`,'xc:#14213d','-fill','white','-font','/System/Library/Fonts/Supplemental/Arial.ttf','-pointsize',size==='phone'?'25':'28','-gravity','center','-annotate','0','The caller here is a computer voice. The app is running live.',out+'/label.png']);
  sh('ffmpeg',['-y','-loglevel','error','-f','concat','-safe','0','-i',out+'/list.txt','-ss',lead.toFixed(3),'-f','s16le','-ar','24000','-ac','1','-i',out+'/mix.pcm','-i',out+'/label.png','-filter_complex',`[0:v]scale=${w}:-2,fps=30,pad=iw:ih+${h}[v];[v][2:v]overlay=0:H-${h}[o]`,'-map','[o]','-map','1:a','-c:v','libx264','-crf','19','-preset','fast','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-shortest',`${out}/${name}-${size}.mp4`]);
  console.log('film',frames.length,'frames')}
+// The caller's clips and film frames can be made again. Without an OUT folder, a clean run leaves nothing.
+for(const f of ['clips','f','mix.pcm','list.txt','label.png'])rmSync(out+'/'+f,{recursive:true,force:true});
+if(!process.argv[4]&&!bad.length&&!film)rmSync(out,{recursive:true,force:true});else console.log('results in',out);
 process.exit(bad.length?1:0);

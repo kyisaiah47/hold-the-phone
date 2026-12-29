@@ -1,6 +1,6 @@
 // Walks one cause to the end by tapping, right and wrong way of every step, and checks each screen. node tests/tour.mjs [desk|phone] repair cause [url] [out]
-import {chromium} from 'playwright-core';import {mkdirSync,existsSync} from 'node:fs';import {repairs} from '../public/shared/repairs.js';
-const [size='desk',repair='toilet',cause='high',url='http://localhost:8799',out='/tmp/htp-docs/t']=process.argv.slice(2),R=repairs[repair],C=R.causes[cause];mkdirSync(out,{recursive:true});
+import {chromium} from 'playwright-core';import {mkdirSync,mkdtempSync,existsSync,rmSync} from 'node:fs';import {repairs} from '../public/shared/repairs.js';
+const [size='desk',repair='toilet',cause='high',url='http://localhost:8799',out=mkdtempSync('/tmp/htp-t-')]=process.argv.slice(2),R=repairs[repair],C=R.causes[cause];mkdirSync(out,{recursive:true});
 const b=await chromium.launch({args:['--mute-audio','--use-angle=metal','--enable-gpu'],channel:existsSync(chromium.executablePath())?undefined:'chrome'});
 const c=await b.newContext(size==='phone'?{viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true}:{viewport:{width:1440,height:900}}),p=await c.newPage(),bad=[];
 p.on('pageerror',e=>bad.push('error '+e.message));p.on('console',m=>m.type()==='error'&&bad.push(m.text().slice(0,160)));let n=0;
@@ -20,3 +20,5 @@ try{await p.goto(url);await p.waitForTimeout(1200);await p.click('#type');await 
    await tap('[data-act=yes]')}}
  await shot('done');if(await phase()!=='done')bad.push('did not finish')}catch(e){bad.push('stopped: '+e.message.split('\n')[0])}
 console.log(size,repair,cause,n+' stills',bad.length?'\n  '+bad.join('\n  '):'clean');await b.close();
+// Without an OUT folder, a clean run deletes its own pictures. A failed run keeps them.
+if(!process.argv[6]&&!bad.length)rmSync(out,{recursive:true,force:true});else console.log('pictures in',out);

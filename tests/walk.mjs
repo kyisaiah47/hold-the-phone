@@ -1,6 +1,6 @@
 // Walks one repair by typing, saves a still of each screen, and checks that nothing overlaps. node tests/walk.mjs [phone|desk] [url] [out]
-import {chromium} from 'playwright-core';import {mkdirSync,existsSync} from 'node:fs';
-const [size='desk',url='http://localhost:8799',out='/tmp/htp-docs/s',only='']=process.argv.slice(2);mkdirSync(out,{recursive:true});
+import {chromium} from 'playwright-core';import {mkdirSync,mkdtempSync,existsSync,rmSync} from 'node:fs';
+const [size='desk',url='http://localhost:8799',out=mkdtempSync('/tmp/htp-s-'),only='']=process.argv.slice(2);mkdirSync(out,{recursive:true});
 const b=await chromium.launch({args:['--mute-audio','--use-angle=metal','--enable-gpu'],channel:existsSync(chromium.executablePath())?undefined:'chrome'});
 const c=await b.newContext(size==='phone'?{viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true}:{viewport:{width:1440,height:900}});
 const p=await c.newPage(),bad=[];p.on('pageerror',e=>bad.push('error '+e.message));p.on('console',m=>['error','warning'].includes(m.type())&&!/WebGL|GPU stall/.test(m.text())&&bad.push(m.text().slice(0,200)));
@@ -30,3 +30,5 @@ await p.click('#join');await p.waitForTimeout(400);await shot('share');
 if(size==='phone'){await p.goto(url+'/call#12345');await shot('call')}
 await p.goto(url+'/manual.html');await shot('manual');await p.goto(url+'/photo.html');await shot('photo');
 console.log(size,n+' stills',bad.length?bad.join('\n'):'nothing overlaps');await b.close();
+// Without an OUT folder, a clean run deletes its own pictures. A failed run keeps them.
+if(!process.argv[4]&&!bad.length)rmSync(out,{recursive:true,force:true});else console.log('pictures in',out);
